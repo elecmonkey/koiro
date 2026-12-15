@@ -7,7 +7,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@midscene/web": "^1.14.0",
-    "@playwright/test": "^1.63.0"
+    "@midscene/web": "^1.20.1",
+    "@playwright/test": "^1.66.0"
   }
 }

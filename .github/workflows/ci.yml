@@ -20,11 +20,11 @@ jobs:
       workflow: ${{ steps.filter.outputs.workflow }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Detect changed paths
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             server:
@@ -52,10 +52,10 @@ jobs:
     if: needs.changes.outputs.web == 'true' || needs.changes.outputs.workflow == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
@@ -67,7 +67,7 @@ jobs:
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
       - name: Cache pnpm store
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
@@ -106,16 +106,13 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       # 使用仓库里的 .sqlx 离线查询数据，编译不需要数据库
       SQLX_OFFLINE: 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -150,8 +147,7 @@ jobs:
       - changes
       - server
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      (needs.changes.outputs.server == 'true' || needs.changes.outputs.workflow == 'true')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.workflow == 'true')
     environment: production
     # 生产发布串行执行；后续提交不取消正在进行的发布。
     concurrency:
@@ -165,7 +161,7 @@ jobs:
       KOIRO_WORKDIR: ${{ secrets.KOIRO_WORKDIR }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -219,8 +215,7 @@ jobs:
       - changes
       - web
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      (needs.changes.outputs.web == 'true' || needs.changes.outputs.workflow == 'true')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.workflow == 'true')
     environment: production
     concurrency:
       group: koiro-production-web
@@ -232,10 +227,10 @@ jobs:
       KOIRO_WORKDIR: ${{ secrets.KOIRO_WORKDIR }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
@@ -247,7 +242,7 @@ jobs:
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
       - name: Cache pnpm store
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
