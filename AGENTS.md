@@ -126,3 +126,7 @@ pnpm exec rs check --type-check   # 前端 lint + 格式 + 类型检查（根目
 pnpm --filter @koiro/server check # 后端 clippy + fmt 检查
 pnpm -r test                      # 跑全部包的测试
 ```
+
+## 工作约定
+
+- If you find a bug unrelated to the changes you’re making, mention it briefly and open a new issue to track it. Don’t stop to fix it.
