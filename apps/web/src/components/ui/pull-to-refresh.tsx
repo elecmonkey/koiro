@@ -207,7 +207,7 @@ export function PullToRefresh({
               }}
             >
               <Typography variant="caption" color="error">
-                刷新失败，请稍后重试
+                刷新失败
               </Typography>
             </Box>
           )}

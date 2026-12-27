@@ -64,10 +64,7 @@ export function PageState({
             <CloudOffRoundedIcon
               sx={{ fontSize: 36, color: 'text.secondary', opacity: 0.7 }}
             />
-            <Typography variant="subtitle1">当前无法连接网络</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              此处暂无本地缓存，联网后点击重试即可加载
-            </Typography>
+            <Typography variant="subtitle1">无网络连接</Typography>
             <Button variant="outlined" size="small" onClick={retry}>
               重试
             </Button>
@@ -104,6 +101,6 @@ export function PageState({
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 404) return '内容不存在';
-  if (isNetworkError(error)) return '当前无法连接网络';
+  if (isNetworkError(error)) return '无网络连接';
   return error instanceof Error ? error.message : '加载失败';
 }

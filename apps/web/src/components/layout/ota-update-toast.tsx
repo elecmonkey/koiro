@@ -63,11 +63,7 @@ export function OtaUpdateToast() {
       open={open}
       autoHideDuration={8000}
       onClose={() => setDismissedVersion(versionKey)}
-      message={
-        toastState?.status === 'requiresApk'
-          ? '有新版本客户端，请更新 APK'
-          : '新版本已下载就绪'
-      }
+      message={toastState?.status === 'requiresApk' ? '请更新 APK' : '有新版本'}
       action={
         toastState?.status === 'ready' ? (
           <Button
@@ -76,7 +72,7 @@ export function OtaUpdateToast() {
             onClick={() => applyNativeUpdate()}
             sx={{ fontWeight: 700, color: '#8de0cf' }}
           >
-            立即更新
+            更新
           </Button>
         ) : undefined
       }

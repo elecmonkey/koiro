@@ -57,10 +57,7 @@ export default function RequireAuth({
               <CloudOffRoundedIcon
                 sx={{ fontSize: 40, color: 'text.secondary', opacity: 0.7 }}
               />
-              <Typography variant="h6">无法连接到服务器</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                请检查网络连接后重试
-              </Typography>
+              <Typography variant="subtitle1">无网络连接</Typography>
               <Button
                 variant="contained"
                 size="small"

@@ -170,7 +170,7 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
           ...prev,
           isLoading: false,
           error: offline
-            ? '当前网络不可用，无法加载音频'
+            ? '无网络连接'
             : err instanceof Error
               ? err.message
               : '播放失败',
@@ -246,7 +246,7 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
         ...prev,
         isLoading: false,
         isPlaying: false,
-        error: offline ? '当前网络不可用，无法加载音频' : '音频加载失败',
+        error: offline ? '无网络连接' : '音频加载失败',
       }));
     };
 

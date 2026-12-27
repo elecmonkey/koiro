@@ -169,28 +169,27 @@ export default function CachePage() {
       case 'audio':
         return {
           title: '清空音频缓存',
-          message: `确定清空全部 ${String(native?.audioItems.length ?? 0)} 首已缓存音频（${formatBytes(audioBytes)}）吗？下次播放时将重新从网络加载。`,
+          message: `清空 ${String(native?.audioItems.length ?? 0)} 首音频（${formatBytes(audioBytes)}）？`,
         };
       case 'images':
         return {
           title: '清空图片缓存',
-          message: `确定清空全部 ${String(imageCount)} 张已缓存封面与头像（${formatBytes(imageBytes)}）吗？`,
+          message: `清空 ${String(imageCount)} 张图片（${formatBytes(imageBytes)}）？`,
         };
       case 'data':
         return {
           title: '清空离线数据',
-          message:
-            '确定清空已缓存的歌单、歌曲列表与歌词数据吗？（不会退出登录，联网后自动重新获取）',
+          message: '清空离线数据？不会退出登录。',
         };
       case 'all':
         return {
           title: '清空全部缓存',
-          message: `确定释放全部 ${formatBytes(totalBytes)} 本地缓存（音频、图片与离线数据）吗？登录状态会保留。`,
+          message: `清空全部 ${formatBytes(totalBytes)} 缓存？不会退出登录。`,
         };
       case 'item':
         return {
           title: '删除单曲缓存',
-          message: `确定删除「${confirm.item.title || confirm.item.versionId.slice(0, 8)}」（${formatBytes(confirm.item.bytes)}）的本地音频缓存吗？`,
+          message: `删除「${confirm.item.title || confirm.item.versionId.slice(0, 8)}」（${formatBytes(confirm.item.bytes)}）？`,
         };
     }
   })();
@@ -206,9 +205,7 @@ export default function CachePage() {
         ) : (
           <Stack spacing={2}>
             {!nativeAvailable && (
-              <Alert severity="info">
-                当前不在 Android 客户端环境，仅展示浏览器 IndexedDB 离线数据。
-              </Alert>
+              <Alert severity="info">非 Android 环境，仅显示浏览数据。</Alert>
             )}
 
             {/* 顶部总览与三色占比可视化条 */}
@@ -390,7 +387,7 @@ export default function CachePage() {
                       <TextField
                         size="small"
                         fullWidth
-                        placeholder="筛选已缓存的歌曲或歌手..."
+                        placeholder="搜索歌曲或歌手"
                         value={keyword}
                         onChange={(e) => setKeyword(e.target.value)}
                         slotProps={{
@@ -418,8 +415,8 @@ export default function CachePage() {
                         }}
                       >
                         {(native?.audioItems.length ?? 0) === 0
-                          ? '播放过的歌曲会自动缓存在这里，断网也能听'
-                          : '没有匹配的已缓存歌曲'}
+                          ? '暂无缓存音频'
+                          : '无匹配结果'}
                       </Typography>
                     ) : (
                       <Stack divider={<Divider />}>
@@ -499,7 +496,7 @@ export default function CachePage() {
               onClick={() => setConfirm({ kind: 'all' })}
               sx={{ py: 1.25 }}
             >
-              清空全部本地缓存
+              清空全部缓存
             </Button>
           </Stack>
         )}

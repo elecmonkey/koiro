@@ -101,16 +101,16 @@ export default function MePage() {
     );
     const result = await checkNativeUpdate();
     if (!result) {
-      setUpdateNotice('当前不在 Android 客户端环境');
+      setUpdateNotice('仅 Android 客户端支持');
       return;
     }
     setUpdateState(result);
     if (result.status === 'upToDate') {
-      setUpdateNotice('当前已是最新版本');
+      setUpdateNotice('已是最新版本');
     } else if (result.status === 'requiresApk') {
-      setUpdateNotice('有新版本客户端，请更新 APK');
+      setUpdateNotice('请更新 APK');
     } else if (result.status === 'error') {
-      setUpdateNotice(result.message || '检查更新失败，请稍后重试');
+      setUpdateNotice(result.message || '检查失败');
     }
   };
 
@@ -215,12 +215,7 @@ export default function MePage() {
                   justifyContent: 'space-between',
                 }}
               >
-                <Box>
-                  <Typography variant="subtitle1">未登录</Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    登录后可管理歌曲、歌单与个人设置
-                  </Typography>
-                </Box>
+                <Typography variant="subtitle1">未登录</Typography>
                 <Button
                   component={Link}
                   to="/login"
@@ -307,7 +302,7 @@ export default function MePage() {
                       <ListItemText
                         primary={
                           updateState?.status === 'ready'
-                            ? '应用更新（新版本已就绪）'
+                            ? '应用更新'
                             : '检查更新'
                         }
                       />
@@ -329,7 +324,7 @@ export default function MePage() {
                             variant="caption"
                             sx={{ color: 'primary.main', fontWeight: 600 }}
                           >
-                            点击更新
+                            更新
                           </Typography>
                         </Stack>
                       ) : updateState?.status === 'checking' ? (

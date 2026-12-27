@@ -51,9 +51,7 @@ export function NetworkBanner() {
                 noWrap
                 sx={{ fontWeight: 500, color: 'inherit' }}
               >
-                {isOffline
-                  ? '当前无法连接网络，正在显示缓存内容'
-                  : '网络已恢复'}
+                {isOffline ? '无网络连接' : '网络已恢复'}
               </Typography>
             </Stack>
 
