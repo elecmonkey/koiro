@@ -23,10 +23,7 @@ export function NetworkBanner() {
         aria-live="polite"
         sx={{
           bgcolor: isOffline ? '#f6ecdc' : '#e6f1ed',
-          borderBottom: '1px solid',
-          borderColor: isOffline
-            ? 'rgba(139, 91, 59, 0.22)'
-            : 'rgba(45, 107, 95, 0.22)',
+          borderBottom: '1px solid rgba(31, 26, 22, 0.08)',
           color: isOffline ? '#6b4423' : 'primary.dark',
         }}
       >

@@ -123,7 +123,9 @@ define.app(async ({ command }) => {
       title: 'Koiro',
       favicon: './public/icon.svg',
       meta: {
-        viewport: 'width=device-width, initial-scale=1.0, viewport-fit=cover',
+        viewport: isAndroidBuild
+          ? 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover'
+          : 'width=device-width, initial-scale=1.0, viewport-fit=cover',
         'theme-color': '#f6f3ef',
       },
     },

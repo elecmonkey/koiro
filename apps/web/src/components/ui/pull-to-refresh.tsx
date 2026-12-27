@@ -1,6 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Snackbar } from '@mui/material';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import { useLocation } from 'react-router';
+import {
+  BOTTOM_NAV_HEIGHT,
+  MINI_PLAYER_HEIGHT,
+  isBottomNavVisible,
+} from '@/components/layout/mobile-routes';
+import { usePlayerOptional } from '@/stores/player';
 import { useIsDesktop } from '@/utils/use-is-desktop';
 
 /** 距离单位为 CSS px；指示器位移为手指拖动距离的一半 */
@@ -43,21 +50,22 @@ export function PullToRefresh({
   children,
 }: PullToRefreshProps) {
   const isDesktop = useIsDesktop();
+  const { pathname } = useLocation();
+  const player = usePlayerOptional();
   const container = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLDivElement>(null);
   const onRefreshRef = useRef(onRefresh);
   const [phase, setPhase] = useState<'idle' | 'refreshing' | 'failed'>('idle');
   const refreshing = phase === 'refreshing';
 
+  const snackbarBottom =
+    (isBottomNavVisible(pathname) ? BOTTOM_NAV_HEIGHT : 0) +
+    (player?.track ? MINI_PLAYER_HEIGHT : 0) +
+    12;
+
   useEffect(() => {
     onRefreshRef.current = onRefresh;
   }, [onRefresh]);
-
-  useEffect(() => {
-    if (phase !== 'failed') return;
-    const timer = setTimeout(() => setPhase('idle'), FAILURE_MS);
-    return () => clearTimeout(timer);
-  }, [phase]);
 
   useEffect(() => {
     const area = container.current;
@@ -191,29 +199,21 @@ export function PullToRefresh({
               }}
             />
           </Box>
-          {phase === 'failed' && (
-            <Box
-              role="alert"
-              sx={{
-                position: 'absolute',
-                top: 12,
-                px: 1.5,
-                py: 0.75,
-                borderRadius: 1.5,
-                bgcolor: 'background.paper',
-                border: '1px solid',
-                borderColor: 'error.light',
-                boxShadow: '0 6px 18px rgba(31, 26, 22, 0.12)',
-              }}
-            >
-              <Typography variant="caption" color="error">
-                刷新失败
-              </Typography>
-            </Box>
-          )}
         </Box>
       )}
       {children}
+      <Snackbar
+        open={phase === 'failed'}
+        autoHideDuration={FAILURE_MS}
+        onClose={() => setPhase('idle')}
+        message="刷新失败"
+        sx={{
+          bottom: {
+            xs: `calc(${String(snackbarBottom)}px + env(safe-area-inset-bottom))`,
+            md: 24,
+          },
+        }}
+      />
     </Box>
   );
 }
