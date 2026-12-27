@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { Box } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { MobileHeaderProvider } from '@/stores/mobile-header';
 import { NetworkProvider } from '@/stores/network';
 import { PlayerProvider, usePlayer } from '@/stores/player';
+import { notifyTabTransitionCommit } from '@/utils/mobile-navigation';
 import { BottomNav } from './bottom-nav';
 import { Footer } from './footer';
 import {
@@ -30,6 +31,10 @@ function LayoutShell() {
   const mobileBottomOffset =
     (showBottomNav ? BOTTOM_NAV_HEIGHT : 0) + (track ? MINI_PLAYER_HEIGHT : 0);
 
+  useLayoutEffect(() => {
+    notifyTabTransitionCommit();
+  }, [pathname]);
+
   const handleRefresh = useCallback(async () => {
     if (!refreshKeys) return;
     await Promise.all(
@@ -48,6 +53,7 @@ function LayoutShell() {
       <MobileTopBar />
       <NetworkBanner />
       <Box
+        className="koiro-tab-content"
         sx={{
           display: 'flex',
           flexDirection: 'column',

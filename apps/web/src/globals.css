@@ -69,3 +69,92 @@ body {
     transform: translateY(0);
   }
 }
+
+/* 移动端底部四格 Tab 切换的左右滑动过渡（仅在点击一级 Tab 时激活） */
+html[data-tab-slide] {
+  view-transition-name: none;
+}
+
+html[data-tab-slide] .koiro-tab-content {
+  view-transition-name: koiro-tab-content;
+}
+
+::view-transition-group(koiro-tab-content) {
+  animation: none;
+  overflow: hidden;
+}
+
+::view-transition-old(koiro-tab-content),
+::view-transition-new(koiro-tab-content) {
+  height: auto;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+html[data-tab-slide='forward']::view-transition-old(koiro-tab-content) {
+  animation-name: koiroTabSlideOutLeft;
+}
+
+html[data-tab-slide='forward']::view-transition-new(koiro-tab-content) {
+  animation-name: koiroTabSlideInRight;
+}
+
+html[data-tab-slide='backward']::view-transition-old(koiro-tab-content) {
+  animation-name: koiroTabSlideOutRight;
+}
+
+html[data-tab-slide='backward']::view-transition-new(koiro-tab-content) {
+  animation-name: koiroTabSlideInLeft;
+}
+
+@keyframes koiroTabSlideOutLeft {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%);
+    opacity: 0.85;
+  }
+}
+
+@keyframes koiroTabSlideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes koiroTabSlideOutRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0.85;
+  }
+}
+
+@keyframes koiroTabSlideInLeft {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(koiro-tab-content),
+  ::view-transition-new(koiro-tab-content) {
+    animation-duration: 0.01ms !important;
+  }
+}
