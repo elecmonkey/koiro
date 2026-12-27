@@ -1,5 +1,16 @@
-import { useSearchParams } from 'react-router';
-import { Box, Card, Chip, Container, Stack, Typography } from '@mui/material';
+import { Link, useSearchParams } from 'react-router';
+import {
+  Box,
+  Card,
+  CardActionArea,
+  Chip,
+  Container,
+  Stack,
+  Typography,
+} from '@mui/material';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import PeopleOutlineRoundedIcon from '@mui/icons-material/PeopleOutlineRounded';
+import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
 import { SearchResultCard } from '@/components/song/search-result-card';
 import { SearchForm } from '@/components/song/search-form';
 import { ListPagination } from '@/components/ui/list-pagination';
@@ -15,11 +26,16 @@ export default function SearchPage() {
   const { data, isPending, isFetching, error } = useSearch({ q, page });
 
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('搜索')}</title>
-      <Container sx={{ pt: 6 }}>
-        <Stack spacing={3}>
-          <Typography variant="h4">搜索</Typography>
+      <Container sx={{ pt: { xs: 2, md: 6 } }}>
+        <Stack spacing={{ xs: 2, md: 3 }}>
+          <Typography
+            variant="h4"
+            sx={{ display: { xs: 'none', md: 'block' } }}
+          >
+            搜索
+          </Typography>
           <SearchForm
             key={q}
             initial={q}
@@ -29,15 +45,16 @@ export default function SearchPage() {
         </Stack>
       </Container>
 
-      {q && (
-        <Container sx={{ pt: 4 }}>
+      {q ? (
+        <Container sx={{ pt: { xs: 2.5, md: 4 } }}>
           <Card variant="outlined">
-            <Box sx={{ p: 3 }}>
+            <Box sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={3}>
                 <Stack
                   direction="row"
-                  spacing={2}
-                  sx={{ alignItems: 'center' }}
+                  spacing={1.5}
+                  useFlexGap
+                  sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                 >
                   <Typography variant="h6">搜索结果</Typography>
                   {data && (
@@ -68,6 +85,67 @@ export default function SearchPage() {
               </Stack>
             </Box>
           </Card>
+        </Container>
+      ) : (
+        <Container sx={{ pt: { xs: 2.5, md: 4 } }}>
+          <Stack spacing={1.5}>
+            <Typography
+              variant="subtitle2"
+              sx={{ color: 'text.secondary', px: 0.5 }}
+            >
+              探索曲库
+            </Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+                gap: 1.5,
+              }}
+            >
+              <Card variant="outlined">
+                <CardActionArea component={Link} to="/staff">
+                  <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{ p: 2, alignItems: 'center' }}
+                  >
+                    <PeopleOutlineRoundedIcon color="primary" />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="subtitle2">Staff 云</Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        按歌手、词曲与幕后创作者浏览
+                      </Typography>
+                    </Box>
+                    <ChevronRightRoundedIcon sx={{ color: 'text.secondary' }} />
+                  </Stack>
+                </CardActionArea>
+              </Card>
+              <Card variant="outlined">
+                <CardActionArea component={Link} to="/languages">
+                  <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{ p: 2, alignItems: 'center' }}
+                  >
+                    <TranslateRoundedIcon color="primary" />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="subtitle2">语种云</Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        按歌词语种筛选歌曲
+                      </Typography>
+                    </Box>
+                    <ChevronRightRoundedIcon sx={{ color: 'text.secondary' }} />
+                  </Stack>
+                </CardActionArea>
+              </Card>
+            </Box>
+          </Stack>
         </Container>
       )}
     </Box>

@@ -8,6 +8,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { OwnerFooter } from '@/components/ui/owner-footer';
 import { PageState } from '@/components/ui/page-state';
 import { useCurrentUser, usePlaylist, useSongs } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 export default function PlaylistDetailPage() {
@@ -18,10 +19,12 @@ export default function PlaylistDetailPage() {
   const songs = useSongs({ playlist: id, page });
   const canEdit = canManage(user, playlist.data?.owner?.id);
 
+  useMobileHeader({ title: playlist.data?.name });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle(playlist.data?.name ?? '播放列表')}</title>
-      <Container sx={{ pt: 6 }}>
+      <Container sx={{ pt: { xs: 2.5, md: 6 } }}>
         <PageState loading={playlist.isPending} error={playlist.error}>
           {playlist.data && <PlaylistHeader playlist={playlist.data} />}
         </PageState>

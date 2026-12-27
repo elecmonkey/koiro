@@ -13,6 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useCreateUser } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 import { PermissionPicker } from './permission-picker';
 
 const MIN_PASSWORD_LENGTH = 6;
@@ -24,6 +25,7 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState('');
   const [permissions, setPermissions] = useState<Permission[]>(['view']);
   const create = useCreateUser();
+  useBackToClose(true, onClose, !create.isPending);
 
   const submit = () => {
     if (!email.trim() || password.length < MIN_PASSWORD_LENGTH) return;

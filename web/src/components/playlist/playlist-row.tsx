@@ -24,7 +24,14 @@ export function PlaylistRow({
           {playlist.description && (
             <Typography
               variant="body2"
-              sx={{ color: 'text.secondary', mt: 0.5 }}
+              sx={{
+                color: 'text.secondary',
+                mt: 0.5,
+                display: '-webkit-box',
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
             >
               {playlist.description}
             </Typography>

@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import {
   Box,
+  Chip,
   Container,
   InputAdornment,
   Stack,
   TextField,
 } from '@mui/material';
+import PeopleOutlineRoundedIcon from '@mui/icons-material/PeopleOutlineRounded';
 import SearchIcon from '@mui/icons-material/Search';
-import { useNavigate } from 'react-router';
+import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
+import { Link, useNavigate } from 'react-router';
 
 /** 首页顶部：站名「声の色」与搜索框 */
 export function HomeHero() {
@@ -21,8 +24,11 @@ export function HomeHero() {
   };
 
   return (
-    <Container maxWidth="sm" sx={{ pt: 8, pb: 6 }}>
-      <Stack spacing={4} sx={{ alignItems: 'center' }}>
+    <Container
+      maxWidth="sm"
+      sx={{ pt: { xs: 3, md: 8 }, pb: { xs: 2.5, md: 6 } }}
+    >
+      <Stack spacing={{ xs: 2.5, md: 4 }} sx={{ alignItems: 'center' }}>
         {/* 标题：「声の色」with ruby annotations */}
         <Box
           component="h1"
@@ -135,6 +141,35 @@ export function HomeHero() {
             },
           }}
         />
+
+        {/* 移动端快捷探索入口（桌面端由顶部导航直达） */}
+        <Stack
+          direction="row"
+          spacing={1.25}
+          sx={{
+            display: { xs: 'flex', md: 'none' },
+            justifyContent: 'center',
+          }}
+        >
+          <Chip
+            component={Link}
+            to="/staff"
+            clickable
+            variant="outlined"
+            icon={<PeopleOutlineRoundedIcon sx={{ fontSize: 18 }} />}
+            label="Staff 云"
+            sx={{ bgcolor: 'background.paper', px: 0.5 }}
+          />
+          <Chip
+            component={Link}
+            to="/languages"
+            clickable
+            variant="outlined"
+            icon={<TranslateRoundedIcon sx={{ fontSize: 18 }} />}
+            label="语种云"
+            sx={{ bgcolor: 'background.paper', px: 0.5 }}
+          />
+        </Stack>
       </Stack>
     </Container>
   );

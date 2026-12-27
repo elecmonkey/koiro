@@ -1,28 +1,45 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { hasPermission } from '@koiro/shared';
-import { Box, Button, Container } from '@mui/material';
+import { Box, Button, Container, IconButton } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { CreatePlaylistDialog } from '@/components/playlist/create-playlist-dialog';
 import { PlaylistCard } from '@/components/playlist/playlist-card';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageState } from '@/components/ui/page-state';
 import { useCurrentUser, usePlaylists } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 export default function PlaylistsPage() {
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const user = useCurrentUser();
+  const canUpload = user !== null && hasPermission(user, 'upload');
   const { data, isPending, error } = usePlaylists({ page });
 
+  const mobileAction = useMemo(
+    () =>
+      canUpload ? (
+        <IconButton
+          onClick={() => setCreateOpen(true)}
+          aria-label="新建播放列表"
+          sx={{ color: 'primary.main' }}
+        >
+          <AddRoundedIcon />
+        </IconButton>
+      ) : undefined,
+    [canUpload],
+  );
+  useMobileHeader({ action: mobileAction });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('播放列表')}</title>
       <PageHeader
         title="播放列表"
         action={
-          user !== null &&
-          hasPermission(user, 'upload') && (
+          canUpload && (
             <Button
               variant="contained"
               size="small"
@@ -33,7 +50,7 @@ export default function PlaylistsPage() {
           )
         }
       />
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <PageState
           loading={isPending}
           error={error}
@@ -48,7 +65,7 @@ export default function PlaylistsPage() {
                 md: 'repeat(4, 1fr)',
                 lg: 'repeat(5, 1fr)',
               },
-              gap: 2,
+              gap: { xs: 1.5, md: 2 },
             }}
           >
             {data?.items.map((playlist) => (

@@ -6,6 +6,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@mui/material';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -31,6 +32,8 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  useBackToClose(open, onClose, !pending);
+
   return (
     <Dialog open={open} onClose={onClose}>
       <DialogTitle>{title}</DialogTitle>

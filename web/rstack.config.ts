@@ -25,6 +25,10 @@ define.app(async ({ command }) => {
     html: {
       title: 'Koiro',
       favicon: './public/icon.svg',
+      meta: {
+        viewport: 'width=device-width, initial-scale=1.0, viewport-fit=cover',
+        'theme-color': '#f6f3ef',
+      },
     },
     server: {
       // 默认 3720 代理到 3721，和 AGENTS.md 文档一致；只有 packages/e2e 需要在

@@ -1,28 +1,46 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { hasPermission } from '@koiro/shared';
-import { Box, Button, Container } from '@mui/material';
+import { Box, Button, Container, IconButton } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { Link } from 'react-router';
 import { SongList } from '@/components/song/song-list';
 import { ListPagination } from '@/components/ui/list-pagination';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageState } from '@/components/ui/page-state';
 import { useCurrentUser, useSongs } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 export default function SongsPage() {
   const [page, setPage] = useState(1);
   const user = useCurrentUser();
+  const canUpload = user !== null && hasPermission(user, 'upload');
   const { data, isPending, error } = useSongs({ page });
 
+  const mobileAction = useMemo(
+    () =>
+      canUpload ? (
+        <IconButton
+          component={Link}
+          to="/upload"
+          aria-label="上传歌曲"
+          sx={{ color: 'primary.main' }}
+        >
+          <AddRoundedIcon />
+        </IconButton>
+      ) : undefined,
+    [canUpload],
+  );
+  useMobileHeader({ action: mobileAction });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('歌曲列表')}</title>
       <PageHeader
         title="全部歌曲"
         subtitle={data && `共 ${String(data.total)} 首歌曲`}
         action={
-          user !== null &&
-          hasPermission(user, 'upload') && (
+          canUpload && (
             <Button
               component={Link}
               to="/upload"
@@ -34,7 +52,7 @@ export default function SongsPage() {
           )
         }
       />
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <PageState
           loading={isPending}
           error={error}

@@ -6,6 +6,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageState } from '@/components/ui/page-state';
 import { useSongs, useStaffMember } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 /** 头部显示的角色数 */
@@ -17,8 +18,10 @@ export default function StaffDetailPage() {
   const member = useStaffMember(name);
   const songs = useSongs({ staff: name, page });
 
+  useMobileHeader({ title: name || undefined });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle(name)}</title>
       <PageHeader title={name}>
         {member.data && (
@@ -41,7 +44,7 @@ export default function StaffDetailPage() {
           </Stack>
         )}
       </PageHeader>
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <PageState
           loading={member.isPending || songs.isPending}
           error={member.error ?? songs.error}

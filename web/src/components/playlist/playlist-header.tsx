@@ -5,10 +5,10 @@ import { Box, Stack, Typography } from '@mui/material';
 export function PlaylistHeader({ playlist }: { playlist: Playlist }) {
   return (
     <Stack
-      direction={{ xs: 'column', sm: 'row' }}
-      spacing={3}
+      direction="row"
+      spacing={{ xs: 2, sm: 3 }}
       sx={{
-        alignItems: { sm: 'flex-end' },
+        alignItems: { xs: 'center', sm: 'flex-end' },
       }}
     >
       <Box
@@ -16,39 +16,43 @@ export function PlaylistHeader({ playlist }: { playlist: Playlist }) {
         src={playlist.coverUrl}
         alt={playlist.name}
         sx={{
-          width: { xs: 160, sm: 200 },
-          height: { xs: 160, sm: 200 },
+          width: { xs: 104, sm: 200 },
+          height: { xs: 104, sm: 200 },
+          flexShrink: 0,
           objectFit: 'cover',
-          borderRadius: 1,
+          borderRadius: 1.5,
           boxShadow: 2,
         }}
       />
-      <Stack spacing={1} sx={{ pb: 1 }}>
-        <Typography
-          variant="caption"
-          sx={{
-            color: 'text.secondary',
-          }}
-        >
+      <Stack spacing={{ xs: 0.5, sm: 1 }} sx={{ pb: { sm: 1 }, minWidth: 0 }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           播放列表
         </Typography>
-        <Typography variant="h4">{playlist.name}</Typography>
+        <Typography
+          variant="h4"
+          sx={{
+            fontSize: { xs: '1.35rem', sm: '2.125rem' },
+            lineHeight: 1.25,
+            wordBreak: 'break-word',
+          }}
+        >
+          {playlist.name}
+        </Typography>
         {playlist.description && (
           <Typography
             variant="body2"
             sx={{
               color: 'text.secondary',
+              display: '-webkit-box',
+              WebkitLineClamp: { xs: 3, sm: 'unset' },
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
             }}
           >
             {playlist.description}
           </Typography>
         )}
-        <Typography
-          variant="body2"
-          sx={{
-            color: 'text.secondary',
-          }}
-        >
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {playlist.songCount} 首歌曲
         </Typography>
       </Stack>

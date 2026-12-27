@@ -67,10 +67,10 @@ export default function StaffPage() {
   const { data, isPending, error } = useStaff();
 
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('Staff')}</title>
       <PageHeader title="Staff" />
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <PageState loading={isPending} error={error}>
           {data && (
             <Stack spacing={3}>

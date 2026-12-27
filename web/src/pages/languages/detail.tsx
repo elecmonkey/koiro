@@ -7,6 +7,7 @@ import { ListPagination } from '@/components/ui/list-pagination';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageState } from '@/components/ui/page-state';
 import { useSongs } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 export default function LanguageDetailPage() {
@@ -18,8 +19,10 @@ export default function LanguageDetailPage() {
     { enabled: valid },
   );
 
+  useMobileHeader({ title: languageName(language) });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle(languageName(language))}</title>
       <PageHeader title={languageName(language)}>
         {songs.data && (
@@ -33,7 +36,7 @@ export default function LanguageDetailPage() {
           </Stack>
         )}
       </PageHeader>
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         {valid ? (
           <PageState
             loading={songs.isPending}

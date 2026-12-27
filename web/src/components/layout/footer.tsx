@@ -6,6 +6,7 @@ export function Footer() {
     <Box
       component="footer"
       sx={{
+        display: { xs: 'none', md: 'block' },
         py: 3,
         mt: 'auto',
         borderTop: 1,

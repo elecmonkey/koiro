@@ -85,10 +85,16 @@ export function StaffRow({ item, onChange, onRemove }: StaffRowProps) {
   };
 
   return (
-    <Stack spacing={1}>
+    <Box
+      sx={{
+        border: { xs: '1px solid rgba(31, 26, 22, 0.12)', md: 'none' },
+        borderRadius: 1.5,
+        p: { xs: 1.5, md: 0 },
+      }}
+    >
       <Stack
         direction={{ xs: 'column', md: 'row' }}
-        spacing={1}
+        spacing={{ xs: 1.25, md: 1 }}
         sx={{
           alignItems: { md: 'flex-start' },
         }}
@@ -186,12 +192,17 @@ export function StaffRow({ item, onChange, onRemove }: StaffRowProps) {
 
         <Button
           color="error"
+          size="small"
           onClick={onRemove}
-          sx={{ minWidth: 64, height: { md: 56 } }}
+          sx={{
+            minWidth: 64,
+            height: { md: 56 },
+            alignSelf: { xs: 'flex-end', md: 'auto' },
+          }}
         >
           删除
         </Button>
       </Stack>
-    </Stack>
+    </Box>
   );
 }

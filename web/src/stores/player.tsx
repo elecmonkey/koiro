@@ -28,6 +28,8 @@ export interface Track {
   /** 同一首歌的不同版本靠它区分 */
   versionId: AudioVersionId;
   versionName: string;
+  /** 仅在多版本且非默认版本时用于轻提示（主版本/唯一版本留空隐藏） */
+  extraVersionLabel?: string;
   /** 播放这个版本时显示的歌词 */
   lyricsId: LyricsId | null;
 }

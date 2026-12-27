@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useUpdateUser } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -28,6 +29,7 @@ export function ResetPasswordDialog({
 }) {
   const [password, setPassword] = useState('');
   const update = useUpdateUser();
+  useBackToClose(true, onClose, !update.isPending);
 
   const submit = () => {
     if (password.length < MIN_PASSWORD_LENGTH) return;

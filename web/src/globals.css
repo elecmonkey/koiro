@@ -12,11 +12,26 @@
   --font-lyrics-zh: 'LXGW WenKai TC';
 }
 
+html {
+  /* 移动端由 PullToRefresh 接管下拉手势，阻止浏览器自带的整页刷新 */
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family:
     var(--font-body), var(--font-jp-sans), 'Noto Sans SC', sans-serif;
+}
+
+@keyframes koiroSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .float-in {

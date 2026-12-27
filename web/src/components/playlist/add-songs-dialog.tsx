@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useAddPlaylistSongs } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 /** 把一首歌加入歌单；`options` 应已排除已在歌单里的歌曲 */
 export function AddSongsDialog({
@@ -30,6 +31,7 @@ export function AddSongsDialog({
 }) {
   const [selected, setSelected] = useState<SongOption | null>(null);
   const addSongs = useAddPlaylistSongs(playlistId);
+  useBackToClose(true, onClose, !addSongs.isPending);
 
   const submit = () => {
     if (!selected) return;

@@ -53,6 +53,10 @@ export function AudioControls({
             coverUrl: song.coverUrl,
             versionId: version.id,
             versionName: version.name,
+            extraVersionLabel:
+              song.versions.length > 1 && !version.isDefault
+                ? version.name
+                : undefined,
             lyricsId: version.lyricsId,
           }}
           lyrics={lyrics}

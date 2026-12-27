@@ -131,6 +131,14 @@ export const router = createBrowserRouter([
         lazy: lazyPage(() => import('@/pages/auth/cli'), loggedIn),
       },
       {
+        path: '/me',
+        lazy: lazyPage(() => import('@/pages/me'), view),
+      },
+      {
+        path: '/about',
+        lazy: lazyPage(() => import('@/pages/about'), open),
+      },
+      {
         path: '/profile',
         lazy: lazyPage(() => import('@/pages/profile'), loggedIn),
       },

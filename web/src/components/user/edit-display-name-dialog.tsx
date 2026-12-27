@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useUpdateUser } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 /** 修改一个用户的昵称（管理员操作，与用户自己改昵称的 PasswordCard 无关） */
 export function EditDisplayNameDialog({
@@ -23,6 +24,7 @@ export function EditDisplayNameDialog({
 }) {
   const [displayName, setDisplayName] = useState(user.displayName);
   const update = useUpdateUser();
+  useBackToClose(true, onClose, !update.isPending);
 
   const save = () => {
     if (!displayName.trim()) return;

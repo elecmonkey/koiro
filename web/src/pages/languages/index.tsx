@@ -10,10 +10,10 @@ export default function LanguagesPage() {
   const { data, isPending, error } = useLanguages();
 
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('语种云')}</title>
       <PageHeader title="语种云" />
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <Card variant="outlined">
           <CardContent>
             <PageState

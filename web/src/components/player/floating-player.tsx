@@ -19,8 +19,10 @@ import {
 } from '@mui/icons-material';
 import { Link } from 'react-router';
 import { usePlayer } from '@/stores/player';
+import { useIsDesktop } from '@/utils/use-is-desktop';
 import { useLyricsSync } from './use-lyrics-sync';
 import { LyricsDisplay } from './lyrics-display';
+import { MobilePlayer } from './mobile-player';
 
 function formatTime(seconds: number): string {
   if (!isFinite(seconds) || seconds < 0) return '0:00';
@@ -33,6 +35,7 @@ function formatTime(seconds: number): string {
 const NO_LINES: LyricLine[] = [];
 
 export function FloatingPlayer() {
+  const isDesktop = useIsDesktop();
   const {
     track,
     lyrics,
@@ -54,6 +57,11 @@ export function FloatingPlayer() {
 
   // 没有曲目时不显示
   if (!track) return null;
+
+  // 移动端使用停靠式 Mini Player + Bottom Sheet 播放面板
+  if (!isDesktop) {
+    return <MobilePlayer track={track} />;
+  }
 
   return (
     <Paper

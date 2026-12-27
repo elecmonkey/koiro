@@ -27,7 +27,11 @@ export function UserRow({
         <Stack
           direction="row"
           spacing={2}
-          sx={{ alignItems: 'center', flex: '1 1 260px', minWidth: 0 }}
+          sx={{
+            alignItems: 'center',
+            flex: { xs: '0 0 auto', md: '1 1 260px' },
+            minWidth: 0,
+          }}
         >
           <UserAvatar
             id={user.id}
@@ -49,7 +53,10 @@ export function UserRow({
           direction="row"
           spacing={0.5}
           useFlexGap
-          sx={{ flexWrap: 'wrap', flex: '1 1 160px' }}
+          sx={{
+            flexWrap: 'wrap',
+            flex: { xs: '0 0 auto', md: '1 1 160px' },
+          }}
         >
           {user.permissions.map((permission) => (
             <Chip

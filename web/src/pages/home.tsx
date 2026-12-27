@@ -15,11 +15,11 @@ export default function HomePage() {
   const playlists = useRandomPlaylists();
 
   return (
-    <Box component="main" sx={{ pb: 10 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 10 } }}>
       <title>{pageTitle()}</title>
       <HomeHero />
 
-      <Container sx={{ pt: 2 }}>
+      <Container sx={{ pt: { xs: 1, md: 2 } }}>
         <SectionCard
           icon={
             <QueueMusicIcon sx={{ fontSize: 24, color: 'text.secondary' }} />
@@ -51,10 +51,9 @@ export default function HomePage() {
                 display: 'grid',
                 gridTemplateColumns: {
                   xs: 'repeat(2, 1fr)',
-                  sm: 'repeat(3, 1fr)',
                   md: 'repeat(4, 1fr)',
                 },
-                gap: 2,
+                gap: { xs: 1.5, md: 2 },
               }}
             >
               {playlists.data?.map((playlist) => (
@@ -65,7 +64,7 @@ export default function HomePage() {
         </SectionCard>
       </Container>
 
-      <Container sx={{ pt: 2 }}>
+      <Container sx={{ pt: { xs: 3, md: 2 } }}>
         <SectionCard
           icon={<ShuffleIcon sx={{ fontSize: 24, color: 'text.secondary' }} />}
           title="随机音乐"
@@ -90,7 +89,7 @@ export default function HomePage() {
             error={songs.error}
             empty={songs.data?.length === 0 && '暂无歌曲'}
           >
-            <Stack spacing={2}>
+            <Stack spacing={{ xs: 1.25, sm: 2 }}>
               {songs.data?.map((song) => (
                 <SongCard key={song.id} song={song} />
               ))}

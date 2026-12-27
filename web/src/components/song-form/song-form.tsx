@@ -96,8 +96,8 @@ export function SongForm({ songId, initialData, mode }: SongFormProps) {
 
   return (
     <>
-      <Box component="main" sx={{ pb: 8 }}>
-        <Container sx={{ pt: 6 }}>
+      <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
+        <Container sx={{ pt: 6, display: { xs: 'none', md: 'block' } }}>
           <Stack spacing={1}>
             <Typography variant="h4">
               {isEditMode ? '编辑歌曲' : '上传歌曲'}
@@ -105,7 +105,7 @@ export function SongForm({ songId, initialData, mode }: SongFormProps) {
           </Stack>
         </Container>
 
-        <Container sx={{ pt: 4 }}>
+        <Container sx={{ pt: { xs: 2, md: 4 } }}>
           <Stack spacing={3}>
             <SongInfoSection form={form} />
             <LyricsSection form={form} />

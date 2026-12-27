@@ -5,10 +5,10 @@ import { pageTitle } from '@/utils/page-title';
 
 export default function Page() {
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle('用户管理')}</title>
       <PageHeader title="用户管理" />
-      <Container sx={{ pt: 4 }}>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>
         <UsersManager />
       </Container>
     </Box>

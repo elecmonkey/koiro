@@ -23,15 +23,6 @@ const matchLabels: Record<MatchField, string> = {
 /** 显示的 staff 条数，多出的折叠为「+N」 */
 const STAFF_SHOWN = 3;
 
-/** 窄屏时 staff 叠在封面上，加一层半透明底 */
-const staffChipSx = {
-  bgcolor: {
-    xs: 'rgba(255,255,255,0.8)',
-    sm: 'transparent',
-  },
-  backdropFilter: { xs: 'blur(4px)', sm: 'none' },
-};
-
 function HighlightText({ parts }: { parts: readonly TextSegment[] }) {
   return (
     <>
@@ -74,66 +65,67 @@ export function SearchResultCard({ hit }: SearchResultCardProps) {
         },
       }}
     >
-      <Box
-        sx={{
-          display: { xs: 'block', sm: 'none' },
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: '45%',
-          background: `url(${song.coverUrl}) center/cover no-repeat`,
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: '60%',
-            background: (theme) =>
-              `linear-gradient(to right, transparent, ${theme.palette.background.paper})`,
-          },
-        }}
-      />
-
       <CardActionArea
         component={Link}
         to={`/songs/${song.id}`}
-        sx={{ height: { xs: 'auto', sm: 92 } }}
+        sx={{
+          minHeight: { xs: 76, sm: 92 },
+          display: 'flex',
+          alignItems: 'stretch',
+        }}
       >
         <CardContent
           sx={{
-            py: { xs: 2, sm: 0 },
-            pl: { xs: 2, sm: 0 },
-            height: '100%',
-            position: 'relative',
+            p: 0,
+            width: '100%',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'stretch',
+            '&:last-child': { pb: 0 },
           }}
         >
           <Stack
             direction="row"
-            spacing={2}
+            spacing={{ xs: 1.5, sm: 2 }}
             sx={{
-              alignItems: { xs: 'flex-start', sm: 'center' },
+              alignItems: 'stretch',
               width: '100%',
+              minWidth: 0,
             }}
           >
+            {/* 满高贴边封面：与 SongCard 双端风格统一 */}
             <Box
               sx={{
-                display: { xs: 'none', sm: 'flex' },
-                width: 92,
-                height: 92,
+                display: 'flex',
+                width: { xs: 76, sm: 92 },
                 flexShrink: 0,
-                background: `url(${song.coverUrl}) center/cover no-repeat`,
+                background: song.coverUrl
+                  ? `url(${song.coverUrl}) center/cover no-repeat`
+                  : 'linear-gradient(135deg, #f3efe7, #e8dfd1)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'text.disabled',
+                fontSize: { xs: 22, sm: 24 },
               }}
-            />
+            >
+              {!song.coverUrl && '♪'}
+            </Box>
 
-            <Box sx={{ flex: 1, minWidth: 0, pl: { xs: '30%', sm: 0 } }}>
-              <Stack spacing={0.75}>
+            <Box
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                py: { xs: 1.25, sm: 1.5 },
+                pr: { xs: 1.5, sm: 2 },
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+              }}
+            >
+              <Stack spacing={0.5}>
                 <Stack
                   direction="row"
-                  spacing={1}
+                  spacing={0.75}
+                  useFlexGap
                   sx={{
                     alignItems: 'center',
                     flexWrap: 'wrap',
@@ -143,8 +135,10 @@ export function SearchResultCard({ hit }: SearchResultCardProps) {
                     variant="subtitle1"
                     noWrap
                     sx={{
-                      fontWeight: 500,
+                      fontWeight: 600,
+                      fontSize: { xs: '0.95rem', sm: '1rem' },
                       color: 'text.primary',
+                      maxWidth: '100%',
                     }}
                   >
                     <HighlightText parts={hit.title} />
@@ -173,6 +167,7 @@ export function SearchResultCard({ hit }: SearchResultCardProps) {
                     noWrap
                     sx={{
                       color: 'text.secondary',
+                      fontSize: { xs: '0.8rem', sm: '0.875rem' },
                     }}
                   >
                     <HighlightText parts={hit.lyricsExcerpt} />
@@ -184,9 +179,7 @@ export function SearchResultCard({ hit }: SearchResultCardProps) {
                     direction="row"
                     spacing={0.5}
                     useFlexGap
-                    sx={{
-                      flexWrap: 'wrap',
-                    }}
+                    sx={{ flexWrap: 'wrap' }}
                   >
                     {hit.staff.slice(0, STAFF_SHOWN).map((credit, idx) => (
                       <Chip
@@ -204,15 +197,21 @@ export function SearchResultCard({ hit }: SearchResultCardProps) {
                         }
                         size="small"
                         variant="outlined"
-                        sx={staffChipSx}
+                        sx={{
+                          height: { xs: 22, sm: 24 },
+                          fontSize: { xs: 11, sm: 12 },
+                        }}
                       />
                     ))}
                     {hit.staff.length > STAFF_SHOWN && (
                       <Chip
-                        label={`+${hit.staff.length - STAFF_SHOWN}`}
+                        label={`+${String(hit.staff.length - STAFF_SHOWN)}`}
                         size="small"
                         variant="outlined"
-                        sx={staffChipSx}
+                        sx={{
+                          height: { xs: 22, sm: 24 },
+                          fontSize: { xs: 11, sm: 12 },
+                        }}
                       />
                     )}
                   </Stack>

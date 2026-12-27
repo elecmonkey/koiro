@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { ImageUploadField } from '@/components/upload/image-upload-field';
 import { useCreatePlaylist } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 /** 新建歌单 */
 export function CreatePlaylistDialog({ onClose }: { onClose: () => void }) {
@@ -21,6 +22,7 @@ export function CreatePlaylistDialog({ onClose }: { onClose: () => void }) {
     description: '',
   });
   const create = useCreatePlaylist();
+  useBackToClose(true, onClose, !create.isPending);
 
   const submit = () => {
     if (!draft.name.trim() || !draft.coverObjectId) return;

@@ -8,6 +8,7 @@ import { OwnerFooter } from '@/components/ui/owner-footer';
 import { PageState } from '@/components/ui/page-state';
 import { ApiError } from '@/http';
 import { useCurrentUser, useSong } from '@/query';
+import { useMobileHeader } from '@/stores/mobile-header';
 import { pageTitle } from '@/utils/page-title';
 
 export default function SongDetailPage() {
@@ -17,8 +18,10 @@ export default function SongDetailPage() {
   const notFound = error instanceof ApiError && error.status === 404;
   const canEdit = canManage(user, song?.owner?.id);
 
+  useMobileHeader({ title: song?.title });
+
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>
         {pageTitle(song?.title ?? (notFound ? '未找到歌曲' : '歌曲详情'))}
       </title>
@@ -28,7 +31,7 @@ export default function SongDetailPage() {
           content={song.description || `收听 ${song.title}`}
         />
       )}
-      <Container sx={{ pt: 6 }}>
+      <Container sx={{ pt: { xs: 2.5, md: 6 } }}>
         {notFound ? (
           <SongNotFound id={id} />
         ) : (

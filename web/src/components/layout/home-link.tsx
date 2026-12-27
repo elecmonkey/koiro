@@ -20,7 +20,6 @@ export function HomeLink() {
         sx={{
           width: { xs: 32, md: 40 },
           height: { xs: 32, md: 40 },
-          borderRadius: '50%',
         }}
       />
       <Typography
@@ -31,6 +30,8 @@ export function HomeLink() {
           fontSize: { xs: 22, md: 29 },
           whiteSpace: 'nowrap',
           lineHeight: 1,
+          textBoxTrim: 'trim-both',
+          textBoxEdge: 'cap alphabetic',
         }}
       >
         Koiro

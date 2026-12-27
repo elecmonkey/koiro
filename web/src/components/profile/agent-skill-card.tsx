@@ -59,9 +59,13 @@ export function AgentSkillCard() {
             component="code"
             sx={{
               flex: 1,
+              minWidth: 0,
               fontFamily: 'monospace',
+              fontSize: { xs: '0.8rem', sm: '0.875rem' },
               overflowX: 'auto',
               whiteSpace: 'nowrap',
+              pb: 0.75,
+              scrollbarWidth: 'thin',
             }}
           >
             {command}

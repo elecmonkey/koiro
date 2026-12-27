@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { ImageUploadField } from '@/components/upload/image-upload-field';
 import { useUpdatePlaylist } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 
 /** 修改歌单：`coverObjectId` 为空表示不换封面 */
 type PlaylistEdit = {
@@ -34,6 +35,7 @@ export function EditPlaylistDialog({
     coverObjectId: null,
   });
   const update = useUpdatePlaylist();
+  useBackToClose(true, onClose, !update.isPending);
 
   const submit = () => {
     if (!draft.name.trim()) return;

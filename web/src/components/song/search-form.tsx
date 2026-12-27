@@ -25,7 +25,7 @@ export function SearchForm({
 
   return (
     <Card variant="outlined">
-      <Box sx={{ p: 3 }}>
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField
             fullWidth

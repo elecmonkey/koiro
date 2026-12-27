@@ -19,6 +19,14 @@ type SongCardProps = {
   showPlayButton?: boolean;
 };
 
+/** 移动端紧凑副标题：把主要 Staff 折叠成清爽的一行文字 */
+function staffSummary(staff: SongSummary['staff']): string {
+  return staff
+    .slice(0, 3)
+    .map((credit) => `${credit.role} ${credit.names.join('、')}`)
+    .join(' · ');
+}
+
 export function SongCard({ song, showPlayButton = true }: SongCardProps) {
   const {
     play,
@@ -32,9 +40,8 @@ export function SongCard({ song, showPlayButton = true }: SongCardProps) {
   // 播放默认版本
   const track = trackOf(song);
   const coverUrl = song.coverUrl;
-
-  // 按音频版本匹配，确保是同一个版本
   const isCurrentTrack = currentTrack?.versionId === track.versionId;
+  const mobileSubtitle = staffSummary(song.staff);
 
   const handlePlayClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -57,66 +64,43 @@ export function SongCard({ song, showPlayButton = true }: SongCardProps) {
         position: 'relative',
         transition: 'border-color 0.2s',
         overflow: 'hidden',
+        borderColor: isCurrentTrack ? 'primary.main' : undefined,
         '&:hover': {
           borderColor: 'primary.main',
         },
       }}
     >
-      {/* 移动端背景封面 */}
-      {coverUrl && (
-        <Box
-          sx={{
-            display: { xs: 'block', sm: 'none' },
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: '45%',
-            background: `url(${coverUrl}) center/cover no-repeat`,
-            '&::after': {
-              content: '""',
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: '60%',
-              background: (theme) =>
-                `linear-gradient(to right, transparent, ${theme.palette.background.paper})`,
-            },
-          }}
-        />
-      )}
-
       <CardActionArea
         component={Link}
         to={`/songs/${song.id}`}
-        sx={{ height: { xs: 'auto', sm: 72 } }}
+        sx={{ height: { xs: 68, sm: 72 } }}
       >
         <CardContent
           sx={{
-            py: { xs: 2, sm: 0 },
-            pl: { xs: 2, sm: 0 },
+            p: 0,
             height: '100%',
             display: 'flex',
             alignItems: 'center',
-            position: 'relative',
+            '&:last-child': { pb: 0 },
           }}
         >
           <Stack
             direction="row"
-            spacing={2}
+            spacing={{ xs: 1.5, sm: 2 }}
             sx={{
-              alignItems: { xs: 'flex-start', sm: 'center' },
+              alignItems: 'center',
               width: '100%',
-              pr: showPlayButton && track ? 6 : 0,
+              height: '100%',
+              minWidth: 0,
+              pr: showPlayButton ? { xs: 7, sm: 8 } : 2,
             }}
           >
-            {/* 封面 - 仅桌面端显示 */}
+            {/* 满高贴边封面：与卡片左侧融为一体，双端风格统一 */}
             <Box
               sx={{
-                display: { xs: 'none', sm: 'flex' },
-                width: 72,
-                height: 72,
+                display: 'flex',
+                width: { xs: 68, sm: 72 },
+                height: '100%',
                 flexShrink: 0,
                 background: coverUrl
                   ? `url(${coverUrl}) center/cover no-repeat`
@@ -124,29 +108,49 @@ export function SongCard({ song, showPlayButton = true }: SongCardProps) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: 'text.disabled',
-                fontSize: 24,
+                fontSize: { xs: 22, sm: 24 },
               }}
             >
               {!coverUrl && '♪'}
             </Box>
 
             {/* 歌曲信息 */}
-            <Box sx={{ flex: 1, minWidth: 0, pl: { xs: '30%', sm: 0 } }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography
                 variant="subtitle1"
                 noWrap
                 sx={{
-                  color: 'text.primary',
+                  color: isCurrentTrack ? 'primary.main' : 'text.primary',
+                  fontSize: { xs: '0.95rem', sm: '1rem' },
+                  lineHeight: 1.35,
                 }}
               >
                 {song.title}
               </Typography>
+
+              {/* 移动端：紧凑单行 Staff 摘要 */}
+              {mobileSubtitle && (
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{
+                    display: { xs: 'block', sm: 'none' },
+                    color: 'text.secondary',
+                    mt: 0.25,
+                  }}
+                >
+                  {mobileSubtitle}
+                </Typography>
+              )}
+
+              {/* 桌面端 / 平板：保留完整 Staff Chips */}
               {song.staff.length > 0 && (
                 <Stack
                   direction="row"
                   spacing={0.5}
                   useFlexGap
                   sx={{
+                    display: { xs: 'none', sm: 'flex' },
                     flexWrap: 'wrap',
                     mt: 0.5,
                   }}
@@ -157,27 +161,13 @@ export function SongCard({ song, showPlayButton = true }: SongCardProps) {
                       label={`${s.role} · ${s.names.join('、')}`}
                       size="small"
                       variant="outlined"
-                      sx={{
-                        bgcolor: {
-                          xs: 'rgba(255,255,255,0.8)',
-                          sm: 'transparent',
-                        },
-                        backdropFilter: { xs: 'blur(4px)', sm: 'none' },
-                      }}
                     />
                   ))}
                   {song.staff.length > 3 && (
                     <Chip
-                      label={`+${song.staff.length - 3}`}
+                      label={`+${String(song.staff.length - 3)}`}
                       size="small"
                       variant="outlined"
-                      sx={{
-                        bgcolor: {
-                          xs: 'rgba(255,255,255,0.8)',
-                          sm: 'transparent',
-                        },
-                        backdropFilter: { xs: 'blur(4px)', sm: 'none' },
-                      }}
                     />
                   )}
                 </Stack>
@@ -193,10 +183,13 @@ export function SongCard({ song, showPlayButton = true }: SongCardProps) {
           size="small"
           color="primary"
           onClick={handlePlayClick}
-          disabled={isLoading && !!isCurrentTrack}
+          disabled={isLoading && isCurrentTrack}
+          aria-label={
+            isCurrentTrack && isPlaying ? '暂停' : `播放 ${song.title}`
+          }
           sx={{
             position: 'absolute',
-            right: 16,
+            right: { xs: 12, sm: 16 },
             top: '50%',
             transform: 'translateY(-50%)',
             bgcolor: 'primary.main',

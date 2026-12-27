@@ -31,7 +31,7 @@ export function MineLayout({ children, activeTab }: MineLayoutProps) {
   ];
 
   return (
-    <Box component="main" sx={{ pb: 8 }}>
+    <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <PageHeader title="我的音乐">
         <Stack direction="row" spacing={1}>
           {tabs.map((tab) => (
@@ -39,6 +39,7 @@ export function MineLayout({ children, activeTab }: MineLayoutProps) {
               key={tab.key}
               component={Link}
               to={tab.href}
+              replace
               sx={{
                 px: 2,
                 py: 1,
@@ -59,7 +60,7 @@ export function MineLayout({ children, activeTab }: MineLayoutProps) {
           ))}
         </Stack>
       </PageHeader>
-      <Container sx={{ pt: 4 }}>{children}</Container>
+      <Container sx={{ pt: { xs: 2, md: 4 } }}>{children}</Container>
     </Box>
   );
 }

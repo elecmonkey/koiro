@@ -10,6 +10,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useUpdateUser } from '@/query';
+import { useBackToClose } from '@/utils/use-back-to-close';
 import { PermissionPicker } from './permission-picker';
 
 /** 修改一个用户的权限 */
@@ -24,6 +25,7 @@ export function EditPermissionsDialog({
     user.permissions,
   );
   const update = useUpdateUser();
+  useBackToClose(true, onClose, !update.isPending);
 
   const save = () => {
     update.mutate(
