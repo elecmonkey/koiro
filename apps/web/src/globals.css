@@ -70,132 +70,40 @@ body {
   }
 }
 
-/* 移动端底部四格 Tab 切换的左右滑动过渡（仅在点击一级 Tab 时激活） */
-html[data-tab-slide] {
-  view-transition-name: none;
+/* 移动端底部四格 Tab 切换的轻量方向滑入（Material 3 Shared Axis X，不动顶栏与底栏） */
+.koiro-tab-enter-forward {
+  animation: koiroTabEnterRight 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html[data-tab-slide] .koiro-tab-content {
-  view-transition-name: koiro-tab-content;
+.koiro-tab-enter-backward {
+  animation: koiroTabEnterLeft 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 顶栏、底栏与 Mini Player 同步提升到 View Transition Top Layer 更高层级，避免滑动内容盖住固定栏 */
-html[data-tab-slide] .koiro-mobile-topbar {
-  view-transition-name: koiro-mobile-topbar;
-}
-
-html[data-tab-slide] .koiro-mini-player {
-  view-transition-name: koiro-mini-player;
-}
-
-html[data-tab-slide] .koiro-bottom-nav {
-  view-transition-name: koiro-bottom-nav;
-}
-
-::view-transition-group(koiro-tab-content) {
-  z-index: 1;
-  animation: none;
-  overflow: hidden;
-}
-
-::view-transition-group(koiro-mobile-topbar) {
-  z-index: 20;
-  animation: none;
-}
-
-::view-transition-group(koiro-mini-player) {
-  z-index: 25;
-  animation: none;
-}
-
-::view-transition-group(koiro-bottom-nav) {
-  z-index: 30;
-  animation: none;
-}
-
-::view-transition-old(koiro-mobile-topbar),
-::view-transition-old(koiro-mini-player),
-::view-transition-old(koiro-bottom-nav) {
-  display: none;
-}
-
-::view-transition-new(koiro-mobile-topbar),
-::view-transition-new(koiro-mini-player),
-::view-transition-new(koiro-bottom-nav) {
-  animation: none;
-}
-
-::view-transition-old(koiro-tab-content),
-::view-transition-new(koiro-tab-content) {
-  height: auto;
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  animation-fill-mode: both;
-}
-
-html[data-tab-slide='forward']::view-transition-old(koiro-tab-content) {
-  animation-name: koiroTabSlideOutLeft;
-}
-
-html[data-tab-slide='forward']::view-transition-new(koiro-tab-content) {
-  animation-name: koiroTabSlideInRight;
-}
-
-html[data-tab-slide='backward']::view-transition-old(koiro-tab-content) {
-  animation-name: koiroTabSlideOutRight;
-}
-
-html[data-tab-slide='backward']::view-transition-new(koiro-tab-content) {
-  animation-name: koiroTabSlideInLeft;
-}
-
-@keyframes koiroTabSlideOutLeft {
+@keyframes koiroTabEnterRight {
   from {
-    transform: translateX(0);
-    opacity: 1;
+    opacity: 0;
+    transform: translateX(28px);
   }
   to {
-    transform: translateX(-100%);
-    opacity: 0.85;
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-@keyframes koiroTabSlideInRight {
+@keyframes koiroTabEnterLeft {
   from {
-    transform: translateX(100%);
-    opacity: 0.85;
+    opacity: 0;
+    transform: translateX(-28px);
   }
   to {
-    transform: translateX(0);
     opacity: 1;
-  }
-}
-
-@keyframes koiroTabSlideOutRight {
-  from {
     transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0.85;
-  }
-}
-
-@keyframes koiroTabSlideInLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0.85;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(koiro-tab-content),
-  ::view-transition-new(koiro-tab-content) {
-    animation-duration: 0.01ms !important;
+  .koiro-tab-enter-forward,
+  .koiro-tab-enter-backward {
+    animation: none;
   }
 }

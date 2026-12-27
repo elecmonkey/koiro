@@ -68,7 +68,6 @@ export function BottomNav() {
   return (
     <Box
       component="nav"
-      className="koiro-bottom-nav"
       aria-label="底部导航"
       sx={{
         display: { xs: 'grid', md: 'none' },

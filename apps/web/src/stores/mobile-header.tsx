@@ -1,7 +1,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -42,7 +42,7 @@ export function useMobileHeader(config: MobileHeaderOverride) {
   const setOverride = ctx?.setOverride;
   const { title, action } = config;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!setOverride) return;
     setOverride({ title, action });
     return () => setOverride({});
