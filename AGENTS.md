@@ -123,7 +123,7 @@ http/  →  api/  →  query/  →  stores/ / pages/ / components/
 ```bash
 pnpm install && pnpm dev          # 前端 3720（/api 代理到后端 3721），后端另起
 pnpm --filter @koiro/web build    # 前端 → apps/web/dist
-pnpm apk                          # 构建前端并打包签名 APK → apps/android/app/build/outputs/apk/release/app-release.apk
+pnpm apk                          # 构建前端并打包签名 APK → apps/android/app/build/outputs/apk/release/koiro.apk
 cargo build --release -p koiro-server   # 后端 → target/release/koiro-server
 pnpm exec rs check --type-check   # 前端 lint + 格式 + 类型检查（根目录执行）
 pnpm --filter @koiro/server check # 后端 clippy + fmt 检查

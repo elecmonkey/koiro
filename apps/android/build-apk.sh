@@ -19,4 +19,5 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 
 ./gradlew assembleRelease --console=plain --quiet
-echo "$PWD/app/build/outputs/apk/release/app-release.apk"
+mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/koiro.apk
+echo "$PWD/app/build/outputs/apk/release/koiro.apk"

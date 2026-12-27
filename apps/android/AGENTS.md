@@ -30,5 +30,5 @@ pnpm --filter @koiro/android build   # Re-pack APK only (requires existing apps/
 ./gradlew assembleDebug              # From apps/android: unsigned debug build without keystore
 ```
 
-- Release output: `apps/android/app/build/outputs/apk/release/app-release.apk`.
+- Release output: `apps/android/app/build/outputs/apk/release/koiro.apk`.
 - Signing uses untracked local files `keystore/koiro-release.jks` and `keystore.properties` (ignored by `.gitignore`). Back them up separately—losing the keystore prevents in-place upgrades.
