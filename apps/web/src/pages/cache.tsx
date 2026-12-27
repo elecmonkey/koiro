@@ -453,22 +453,32 @@ export default function CachePage() {
                                 }}
                               >
                                 {[
-                                  item.artist,
-                                  item.versionName &&
-                                  item.versionName !== '主版本'
-                                    ? item.versionName
-                                    : '',
-                                  formatBytes(item.bytes),
                                   item.lastUsedAt
                                     ? formatDate(
                                         new Date(item.lastUsedAt).toISOString(),
                                       )
                                     : '',
+                                  item.versionName &&
+                                  item.versionName !== '主版本'
+                                    ? item.versionName
+                                    : '',
+                                  item.artist,
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')}
                               </Typography>
                             </Box>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: 'text.secondary',
+                                fontWeight: 600,
+                                fontVariantNumeric: 'tabular-nums',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {formatBytes(item.bytes)}
+                            </Typography>
                             <IconButton
                               size="small"
                               color="error"
