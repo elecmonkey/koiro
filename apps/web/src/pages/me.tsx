@@ -12,6 +12,7 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  Snackbar,
   Stack,
   Typography,
 } from '@mui/material';
@@ -23,10 +24,19 @@ import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlin
 import MusicNoteOutlinedIcon from '@mui/icons-material/MusicNoteOutlined';
 import QueueMusicOutlinedIcon from '@mui/icons-material/QueueMusicOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
+import SystemUpdateAltRoundedIcon from '@mui/icons-material/SystemUpdateAltRounded';
 import { hasPermission, PERMISSIONS } from '@koiro/shared';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { getPersistedDataStats, useCurrentUser, useLogout } from '@/query';
-import { formatBytes, getNativeCacheOverview } from '@/utils/native-shell';
+import {
+  applyNativeUpdate,
+  checkNativeUpdate,
+  formatBytes,
+  getNativeCacheOverview,
+  getNativeUpdateState,
+  subscribeNativeUpdateState,
+  type NativeUpdateState,
+} from '@/utils/native-shell';
 import { pageTitle } from '@/utils/page-title';
 import { useIsDesktop } from '@/utils/use-is-desktop';
 
@@ -43,14 +53,22 @@ export default function MePage() {
   const logout = useLogout();
   const navigate = useNavigate();
   const [cacheSummary, setCacheSummary] = useState<string>('');
+  const [updateState, setUpdateState] = useState<NativeUpdateState | null>(
+    null,
+  );
+  const [updateNotice, setUpdateNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof __ANDROID_SHELL__ === 'undefined' || !__ANDROID_SHELL__) return;
     let active = true;
+    const unsubscribe = subscribeNativeUpdateState((next) => {
+      if (active) setUpdateState(next);
+    });
     void (async () => {
-      const [overview, dbStats] = await Promise.all([
+      const [overview, dbStats, ota] = await Promise.all([
         getNativeCacheOverview(),
         getPersistedDataStats(),
+        getNativeUpdateState(),
       ]);
       if (!active) return;
       const total =
@@ -58,11 +76,48 @@ export default function MePage() {
         (overview?.imageBytes ?? 0) +
         dbStats.bytes;
       setCacheSummary(formatBytes(total));
+      if (ota) setUpdateState(ota);
     })();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
+
+  const handleUpdateClick = async () => {
+    if (typeof __ANDROID_SHELL__ === 'undefined' || !__ANDROID_SHELL__) return;
+    if (updateState?.status === 'ready') {
+      applyNativeUpdate();
+      return;
+    }
+    if (
+      updateState?.status === 'checking' ||
+      updateState?.status === 'downloading'
+    ) {
+      return;
+    }
+    setUpdateState((prev) =>
+      prev ? { ...prev, status: 'checking', message: '' } : prev,
+    );
+    const result = await checkNativeUpdate();
+    if (!result) {
+      setUpdateNotice('当前不在 Android 客户端环境');
+      return;
+    }
+    setUpdateState(result);
+    if (result.status === 'upToDate') {
+      setUpdateNotice('当前已是最新版本');
+    } else if (result.status === 'requiresApk') {
+      setUpdateNotice('有新版本客户端，请更新 APK');
+    } else if (result.status === 'error') {
+      setUpdateNotice(result.message || '检查更新失败，请稍后重试');
+    }
+  };
+
+  const shortVersion = updateState?.currentVersion
+    ? (updateState.currentVersion.split('-').pop() ??
+      updateState.currentVersion)
+    : '';
 
   // 桌面端账号菜单在顶栏右上角，直接进入个人中心
   if (isDesktop) {
@@ -206,7 +261,7 @@ export default function MePage() {
             </Card>
           )}
 
-          {/* 缓存管理（仅 Android 壳打包时包含）与关于应用 */}
+          {/* 缓存管理、检查更新（仅 Android 壳打包时包含）与关于应用 */}
           <Card variant="outlined">
             <List disablePadding>
               {typeof __ANDROID_SHELL__ !== 'undefined' &&
@@ -230,6 +285,87 @@ export default function MePage() {
                         >
                           {cacheSummary}
                         </Typography>
+                      )}
+                      <ChevronRightRoundedIcon
+                        sx={{ color: 'text.secondary', fontSize: 20 }}
+                      />
+                    </ListItemButton>
+                    <Divider component="li" />
+                    <ListItemButton
+                      disabled={
+                        updateState?.status === 'checking' ||
+                        updateState?.status === 'downloading'
+                      }
+                      onClick={() => void handleUpdateClick()}
+                      sx={{ py: 1.5 }}
+                    >
+                      <ListItemIcon
+                        sx={{ minWidth: 40, color: 'primary.main' }}
+                      >
+                        <SystemUpdateAltRoundedIcon />
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={
+                          updateState?.status === 'ready'
+                            ? '应用更新（新版本已就绪）'
+                            : '检查更新'
+                        }
+                      />
+                      {updateState?.status === 'ready' ? (
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          sx={{ alignItems: 'center', mr: 0.5 }}
+                        >
+                          <Box
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: '50%',
+                              bgcolor: 'primary.main',
+                            }}
+                          />
+                          <Typography
+                            variant="caption"
+                            sx={{ color: 'primary.main', fontWeight: 600 }}
+                          >
+                            点击更新
+                          </Typography>
+                        </Stack>
+                      ) : updateState?.status === 'checking' ? (
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'text.secondary', mr: 0.5 }}
+                        >
+                          检查中...
+                        </Typography>
+                      ) : updateState?.status === 'downloading' ? (
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'primary.main', mr: 0.5 }}
+                        >
+                          下载中...
+                        </Typography>
+                      ) : updateState?.status === 'requiresApk' ? (
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'secondary.main',
+                            fontWeight: 600,
+                            mr: 0.5,
+                          }}
+                        >
+                          请更新 APK
+                        </Typography>
+                      ) : (
+                        shortVersion && (
+                          <Typography
+                            variant="caption"
+                            sx={{ color: 'text.secondary', mr: 0.5 }}
+                          >
+                            {shortVersion}
+                          </Typography>
+                        )
                       )}
                       <ChevronRightRoundedIcon
                         sx={{ color: 'text.secondary', fontSize: 20 }}
@@ -275,6 +411,12 @@ export default function MePage() {
           )}
         </Stack>
       </Container>
+      <Snackbar
+        open={updateNotice !== null}
+        autoHideDuration={2500}
+        message={updateNotice}
+        onClose={() => setUpdateNotice(null)}
+      />
     </Box>
   );
 }

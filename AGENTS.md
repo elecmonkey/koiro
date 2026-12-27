@@ -133,3 +133,8 @@ pnpm -r test                      # 跑全部包的测试
 ## 工作约定
 
 - If you find a bug unrelated to the changes you’re making, mention it briefly and open a new issue to track it. Don’t stop to fix it.
+- **Android Native Shell 版本号约束**：`apps/android/` 通过 `window.KoiroShell` 向前端提供原生能力，前端 OTA 热更包由 `manifest.json` 的 `minShellVersion` 控制兼容范围。**凡是对 Android native shell 做了不兼容变更（新增前端依赖的 Bridge 接口、修改返回结构或移除旧能力），必须同步递增**：
+  1. `apps/android/app/src/main/java/com/elecmonkey/koiro/UpdateManager.kt` 中的 `SHELL_VERSION`；
+  2. `apps/web/rstack.config.ts` 中的 `ANDROID_MIN_SHELL_VERSION`；
+  3. 需要发布新包时同步递增 `apps/android/app/build.gradle.kts` 中的 `versionCode` / `versionName`。
+     确保旧 APK 检测到不兼容时不会拉取不兼容的新前端 OTA 包。

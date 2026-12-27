@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowInsets
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -32,7 +34,9 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var imageCache: ImageCache
     private lateinit var audioCache: AudioCache
+    private lateinit var updateManager: UpdateManager
     private val bridgeWorker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -41,6 +45,17 @@ class MainActivity : Activity() {
 
         imageCache = ImageCache(cacheDir)
         audioCache = AudioCache(cacheDir)
+        updateManager =
+            UpdateManager(
+                context = this,
+                assets = assets,
+                onStateChanged = { state -> pushUpdateState(state) },
+                onReloadRequested = {
+                    if (!isDestroyed) {
+                        webView.loadUrl(WebDist.HOME)
+                    }
+                },
+            )
 
         webView = WebView(this)
         webView.settings.apply {
@@ -48,7 +63,7 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
-        webView.webViewClient = Client(WebDist(assets), imageCache, audioCache)
+        webView.webViewClient = Client(WebDist(assets, updateManager), imageCache, audioCache)
         webView.webChromeClient = ChromeClient()
         webView.addJavascriptInterface(ShellBridge(), "KoiroShell")
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
@@ -73,8 +88,12 @@ class MainActivity : Activity() {
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+            updateManager.startHealthWatchdogIfNeeded()
             webView.loadUrl(WebDist.HOME)
         }
+
+        // Delay background update check slightly so it does not compete with first paint.
+        mainHandler.postDelayed({ updateManager.checkForUpdates(manual = false) }, AUTO_CHECK_DELAY_MS)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -90,7 +109,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         clearFileChooserCallback()
+        mainHandler.removeCallbacksAndMessages(null)
         bridgeWorker.shutdown()
+        updateManager.close()
         imageCache.close()
         audioCache.close()
         root.removeView(webView)
@@ -175,6 +196,18 @@ class MainActivity : Activity() {
             if (!isDestroyed) {
                 webView.evaluateJavascript(
                     "window.__koiroBridgeResolve && window.__koiroBridgeResolve($escapedId, $escapedPayload);",
+                    null,
+                )
+            }
+        }
+    }
+
+    private fun pushUpdateState(state: UpdateState) {
+        val escapedPayload = JSONObject.quote(state.toJson())
+        runOnUiThread {
+            if (!isDestroyed && ::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.__koiroUpdateStateChanged && window.__koiroUpdateStateChanged($escapedPayload);",
                     null,
                 )
             }
@@ -278,6 +311,28 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun markBundleHealthy() {
+            updateManager.markBundleHealthy()
+        }
+
+        @JavascriptInterface
+        fun getUpdateState(callId: String) {
+            resolveBridge(callId, updateManager.currentState().toJson())
+        }
+
+        @JavascriptInterface
+        fun checkForUpdate(callId: String) {
+            updateManager.checkForUpdates(manual = true) { state ->
+                resolveBridge(callId, state.toJson())
+            }
+        }
+
+        @JavascriptInterface
+        fun applyUpdate() {
+            updateManager.applyPendingUpdate()
+        }
     }
 
     private inner class ChromeClient : WebChromeClient() {
@@ -332,5 +387,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val FILE_CHOOSER_REQUEST = 1001
+        const val AUTO_CHECK_DELAY_MS = 1_500L
     }
 }

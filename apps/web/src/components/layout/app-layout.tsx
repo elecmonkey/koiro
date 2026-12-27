@@ -18,6 +18,7 @@ import {
 import { MobileTopBar } from './mobile-top-bar';
 import { Navbar } from './navbar';
 import { NetworkBanner } from './network-banner';
+import { OtaUpdateToast } from './ota-update-toast';
 
 function LayoutShell() {
   const { pathname, search } = useLocation();
@@ -67,6 +68,9 @@ function LayoutShell() {
       </Box>
       <BottomNav />
       <FloatingPlayer />
+      {typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__ && (
+        <OtaUpdateToast />
+      )}
       <ScrollRestoration />
     </>
   );

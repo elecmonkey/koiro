@@ -17,6 +17,23 @@ export interface NativeCacheOverview {
   imageLimitBytes: number;
 }
 
+export type NativeUpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'ready'
+  | 'upToDate'
+  | 'requiresApk'
+  | 'error';
+
+export interface NativeUpdateState {
+  status: NativeUpdateStatus;
+  currentVersion: string;
+  pendingVersion: string;
+  shellVersion: number;
+  message: string;
+}
+
 interface AndroidShellBridge {
   recordTrackMeta?: (
     versionId: string,
@@ -30,12 +47,17 @@ interface AndroidShellBridge {
   clearAudioCache?: (callId: string) => void;
   clearImageCache?: (callId: string) => void;
   clearAllMediaCache?: (callId: string) => void;
+  markBundleHealthy?: () => void;
+  getUpdateState?: (callId: string) => void;
+  checkForUpdate?: (callId: string) => void;
+  applyUpdate?: () => void;
 }
 
 declare global {
   interface Window {
     KoiroShell?: AndroidShellBridge;
     __koiroBridgeResolve?: (callId: string, payloadJson: string) => void;
+    __koiroUpdateStateChanged?: (payloadJson: string) => void;
   }
 }
 
@@ -52,9 +74,10 @@ function ensureResolver() {
   };
 }
 
-function invokeNativeOverview(
+function invokeNativeJson<T>(
   invoke: (bridge: AndroidShellBridge, callId: string) => void,
-): Promise<NativeCacheOverview | null> {
+  timeoutMs = 10_000,
+): Promise<T | null> {
   if (typeof window === 'undefined' || !window.KoiroShell) {
     return Promise.resolve(null);
   }
@@ -66,12 +89,12 @@ function invokeNativeOverview(
     const timer = setTimeout(() => {
       pendingCalls.delete(callId);
       resolve(null);
-    }, 10_000);
+    }, timeoutMs);
 
     pendingCalls.set(callId, (payloadJson) => {
       clearTimeout(timer);
       try {
-        resolve(JSON.parse(payloadJson) as NativeCacheOverview);
+        resolve(JSON.parse(payloadJson) as T);
       } catch {
         resolve(null);
       }
@@ -85,6 +108,12 @@ function invokeNativeOverview(
       resolve(null);
     }
   });
+}
+
+function invokeNativeOverview(
+  invoke: (bridge: AndroidShellBridge, callId: string) => void,
+): Promise<NativeCacheOverview | null> {
+  return invokeNativeJson<NativeCacheOverview>(invoke);
 }
 
 export function hasNativeShell(): boolean {
@@ -151,6 +180,59 @@ export function clearAllNativeMediaCache(): Promise<NativeCacheOverview | null> 
   return invokeNativeOverview((bridge, callId) =>
     bridge.clearAllMediaCache?.(callId),
   );
+}
+
+const updateListeners = new Set<(state: NativeUpdateState) => void>();
+
+export function markNativeBundleHealthy() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.KoiroShell?.markBundleHealthy?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function getNativeUpdateState(): Promise<NativeUpdateState | null> {
+  return invokeNativeJson<NativeUpdateState>((bridge, callId) =>
+    bridge.getUpdateState?.(callId),
+  );
+}
+
+export function checkNativeUpdate(): Promise<NativeUpdateState | null> {
+  return invokeNativeJson<NativeUpdateState>(
+    (bridge, callId) => bridge.checkForUpdate?.(callId),
+    30_000,
+  );
+}
+
+export function applyNativeUpdate() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.KoiroShell?.applyUpdate?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeNativeUpdateState(
+  listener: (state: NativeUpdateState) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  updateListeners.add(listener);
+  if (!window.__koiroUpdateStateChanged) {
+    window.__koiroUpdateStateChanged = (payloadJson: string) => {
+      try {
+        const parsed = JSON.parse(payloadJson) as NativeUpdateState;
+        for (const cb of updateListeners) cb(parsed);
+      } catch {
+        // ignore
+      }
+    };
+  }
+  return () => {
+    updateListeners.delete(listener);
+  };
 }
 
 /** 将字节数格式化为易读体积 */

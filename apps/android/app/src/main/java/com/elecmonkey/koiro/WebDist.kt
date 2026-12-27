@@ -4,15 +4,20 @@ import android.content.res.AssetManager
 import android.net.Uri
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * Serves the packaged web app at the address of the real site.
  *
- * The page keeps the site's origin, so the session cookie and the server's origin check work as in a browser.
+ * Looks up files in the active OTA bundle directory first, then falls back to the APK's built-in
+ * `assets/dist` (allowing unchanged hashed fonts to be reused with zero duplication).
  */
 class WebDist(
     private val assets: AssetManager,
+    private val updateManager: UpdateManager,
 ) {
     /** Returns null for requests that belong on the network (API calls, S3 media, external links). */
     fun respond(url: Uri): WebResourceResponse? {
@@ -36,20 +41,37 @@ class WebDist(
         openAssetOrNull(file)
             ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
-    private fun openAssetOrNull(file: String): WebResourceResponse? =
-        try {
-            // Content-hashed bundles under static/ are immutable; index.html stays no-cache for instant app upgrades.
-            val cacheControl =
-                if (file.startsWith("static/")) {
-                    "public, max-age=31536000, immutable"
-                } else {
-                    "no-cache"
+    private fun openAssetOrNull(file: String): WebResourceResponse? {
+        val stream = openFromOtaOrApk(file) ?: return null
+        // Content-hashed bundles under static/ are immutable; index.html stays no-cache for instant OTA switches.
+        val cacheControl =
+            if (file.startsWith("static/")) {
+                "public, max-age=31536000, immutable"
+            } else {
+                "no-cache"
+            }
+        val headers = mapOf("Cache-Control" to cacheControl)
+        return WebResourceResponse(mimeType(file), "utf-8", 200, "OK", headers, stream)
+    }
+
+    private fun openFromOtaOrApk(file: String): InputStream? {
+        val otaDir = updateManager.activeBundleDir()
+        if (otaDir != null) {
+            val candidate = File(otaDir, file)
+            if (candidate.isFile) {
+                try {
+                    return FileInputStream(candidate)
+                } catch (_: IOException) {
+                    // Fall through to APK assets.
                 }
-            val headers = mapOf("Cache-Control" to cacheControl)
-            WebResourceResponse(mimeType(file), "utf-8", 200, "OK", headers, assets.open("dist/$file"))
+            }
+        }
+        return try {
+            assets.open("dist/$file")
         } catch (_: IOException) {
             null
         }
+    }
 
     private fun mimeType(file: String): String =
         when (file.substringAfterLast('.', "")) {
