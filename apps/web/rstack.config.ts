@@ -1,11 +1,23 @@
 // Configuration guide: https://rstack.rs/config
 import { define } from 'rstack';
+import type { RsbuildPlugin } from 'rstack/app';
 import { resolve } from 'node:path';
+
+// 非 variable 的 @fontsource 包同时声明了 woff2 和旧版 woff 回退，
+// 现代浏览器与 Android WebView 均原生支持 woff2，构建时裁掉 woff 回退可省 ~13.5 MB 冗余资源
+const pluginFontsourceWoff2Only: RsbuildPlugin = {
+  name: 'fontsource-woff2-only',
+  setup(api) {
+    api.transform({ test: /@fontsource[\\/].*\.css$/ }, ({ code }) =>
+      code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, ''),
+    );
+  },
+};
 
 define.app(async ({ command }) => {
   const { pluginReact } = await import('@rsbuild/plugin-react');
   return {
-    plugins: [pluginReact({ reactCompiler: true })],
+    plugins: [pluginReact({ reactCompiler: true }), pluginFontsourceWoff2Only],
     // 构建时附带 Agent Skill 安装包，个人中心里的安装命令从本站下载它
     ...(command === 'build'
       ? {
