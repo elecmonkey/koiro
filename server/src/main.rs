@@ -66,7 +66,7 @@ async fn main() -> anyhow::Result<()> {
             cli::songs::run(command, &pool).await
         }
         Command::Serve => {
-            db::ensure_migrated(&pool).await?;
+            db::MIGRATOR.run(&pool).await?;
             serve(AppState::new(pool, config)?).await
         }
     }
