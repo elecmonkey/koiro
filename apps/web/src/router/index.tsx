@@ -3,9 +3,12 @@ import { createBrowserRouter } from 'react-router';
 import { Box, CircularProgress } from '@mui/material';
 import RequireAuth from './require-auth';
 import { Layout } from '@/components/layout/app-layout';
-// 最常见的落地页随主包加载，省掉一次串行请求；其余页面按路由拆分
+// 四个底部一级 Tab 与登录页随主包加载，首次切换零分包延迟与样式闪烁；其余二级页按路由拆分
 import HomePage from '@/pages/home';
 import LoginPage from '@/pages/login';
+import MePage from '@/pages/me';
+import PlaylistsPage from '@/pages/playlists';
+import SongsPage from '@/pages/songs';
 
 type Guard = (page: ReactNode) => ReactNode;
 
@@ -62,10 +65,7 @@ export const router = createBrowserRouter([
         path: '/denied',
         lazy: lazyPage(() => import('@/pages/denied'), open),
       },
-      {
-        path: '/songs',
-        lazy: lazyPage(() => import('@/pages/songs'), view),
-      },
+      { path: '/songs', element: view(<SongsPage />) },
       {
         path: '/songs/:id',
         lazy: lazyPage(() => import('@/pages/songs/detail'), view),
@@ -74,10 +74,7 @@ export const router = createBrowserRouter([
         path: '/songs/:id/edit',
         lazy: lazyPage(() => import('@/pages/songs/edit'), upload),
       },
-      {
-        path: '/playlists',
-        lazy: lazyPage(() => import('@/pages/playlists'), view),
-      },
+      { path: '/playlists', element: view(<PlaylistsPage />) },
       {
         path: '/playlists/:id',
         lazy: lazyPage(() => import('@/pages/playlists/detail'), view),
@@ -130,10 +127,7 @@ export const router = createBrowserRouter([
         path: '/auth/cli',
         lazy: lazyPage(() => import('@/pages/auth/cli'), loggedIn),
       },
-      {
-        path: '/me',
-        lazy: lazyPage(() => import('@/pages/me'), view),
-      },
+      { path: '/me', element: view(<MePage />) },
       {
         path: '/about',
         lazy: lazyPage(() => import('@/pages/about'), open),

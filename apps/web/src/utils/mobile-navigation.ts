@@ -24,14 +24,25 @@ type SlideDirection = 'forward' | 'backward';
 
 let pendingPopResolve: (() => void) | null = null;
 let clearSlideTimer: ReturnType<typeof setTimeout> | null = null;
+let slideSeq = 0;
 
-function scheduleClearSlide(delayMs: number) {
+function clearSlideAttributeIfCurrent(seq: number) {
+  if (slideSeq !== seq) return;
+  if (clearSlideTimer !== null) {
+    clearTimeout(clearSlideTimer);
+    clearSlideTimer = null;
+  }
+  if (typeof document !== 'undefined') {
+    delete document.documentElement.dataset.tabSlide;
+  }
+}
+
+function scheduleClearSlide(seq: number, delayMs: number) {
   if (clearSlideTimer !== null) {
     clearTimeout(clearSlideTimer);
   }
   clearSlideTimer = setTimeout(() => {
-    delete document.documentElement.dataset.tabSlide;
-    clearSlideTimer = null;
+    clearSlideAttributeIfCurrent(seq);
   }, delayMs);
 }
 
@@ -46,7 +57,7 @@ export function notifyTabTransitionCommit() {
     typeof document !== 'undefined' &&
     document.documentElement.dataset.tabSlide
   ) {
-    scheduleClearSlide(320);
+    scheduleClearSlide(slideSeq, 320);
   }
 }
 
@@ -72,10 +83,13 @@ function canUseTabViewTransition(): boolean {
   return true;
 }
 
-function setSlideAttribute(direction: SlideDirection) {
+function setSlideAttribute(direction: SlideDirection): number {
+  slideSeq += 1;
+  const seq = slideSeq;
   document.documentElement.dataset.tabSlide = direction;
   // 兜底清理：即使导航被取消也不会残留 data-tab-slide
-  scheduleClearSlide(3000);
+  scheduleClearSlide(seq, 3000);
+  return seq;
 }
 
 /**
@@ -111,7 +125,7 @@ export function useTabClick() {
     // 在非首页的主 Tab 切回首页时，如果下面压着首页就直接回退，不重复压栈
     if (to === HOME && PRIMARY_TABS.has(pathname) && overHome) {
       if (useTransition) {
-        setSlideAttribute(slideDir);
+        const seq = setSlideAttribute(slideDir);
         const transition = document.startViewTransition(
           () =>
             new Promise<void>((resolve) => {
@@ -121,7 +135,7 @@ export function useTabClick() {
             }),
         );
         void transition.finished.finally(() => {
-          delete document.documentElement.dataset.tabSlide;
+          clearSlideAttributeIfCurrent(seq);
         });
       } else {
         void navigate(-1);

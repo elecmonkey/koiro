@@ -11,7 +11,6 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { useMobileHeaderValue } from '@/stores/mobile-header';
 import { useSmartBack } from '@/utils/mobile-navigation';
-import { HomeLink } from './home-link';
 import { getMobileRouteMeta } from './mobile-routes';
 
 /** 移动端紧凑顶栏（仅 < md 显示）：一级页统一左侧「こ」图标 + 标题，二级页带返回键 */
@@ -31,8 +30,7 @@ export function MobileTopBar() {
       color="transparent"
       sx={{
         display: { xs: 'block', md: 'none' },
-        bgcolor: 'rgba(246, 243, 239, 0.92)',
-        backdropFilter: 'blur(12px)',
+        bgcolor: 'background.default',
         borderBottom: '1px solid rgba(31, 26, 22, 0.08)',
         pt: 'env(safe-area-inset-top)',
       }}
@@ -50,11 +48,7 @@ export function MobileTopBar() {
           spacing={0.5}
           sx={{ alignItems: 'center', minWidth: 0, flex: 1 }}
         >
-          {isHome ? (
-            <Box sx={{ pl: 0.5 }}>
-              <HomeLink />
-            </Box>
-          ) : meta.isPrimaryTab ? (
+          {meta.isPrimaryTab ? (
             <Stack
               direction="row"
               spacing={1}
@@ -71,11 +65,11 @@ export function MobileTopBar() {
                 noWrap
                 sx={{
                   fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 20,
+                  fontWeight: isHome ? 800 : 700,
+                  fontSize: isHome ? 22 : 20,
                   lineHeight: 1,
                   color: 'text.primary',
-                  letterSpacing: '-0.01em',
+                  letterSpacing: isHome ? 'normal' : '-0.01em',
                 }}
               >
                 {displayTitle}
