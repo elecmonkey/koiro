@@ -19,6 +19,7 @@ export default function LanguagesPage() {
             <PageState
               loading={isPending}
               error={error}
+              hasData={data !== undefined}
               empty={data?.length === 0 && '暂无语种数据'}
             >
               <TagCloud

@@ -45,7 +45,11 @@ export default function MinePlaylistDetailPage() {
           >
             管理播放列表
           </Typography>
-          <PageState loading={isPending} error={error}>
+          <PageState
+            loading={isPending}
+            error={error}
+            hasData={playlist !== undefined}
+          >
             {playlist && (
               <Typography variant="body1" sx={{ color: 'text.secondary' }}>
                 {playlist.name}

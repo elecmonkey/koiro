@@ -15,6 +15,7 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
+import { Snackbar } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { audioUrl, fetchSong } from '@/api';
 import { queryKeys } from '@/query';
@@ -159,10 +160,15 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
           setState((prev) => ({ ...prev, isPlaying: true, isLoading: false }));
         }
       } catch (err) {
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine;
         setState((prev) => ({
           ...prev,
           isLoading: false,
-          error: err instanceof Error ? err.message : '播放失败',
+          error: offline
+            ? '当前网络不可用，无法加载音频'
+            : err instanceof Error
+              ? err.message
+              : '播放失败',
         }));
       }
     },
@@ -230,11 +236,12 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     };
 
     const handleError = () => {
+      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
       setState((prev) => ({
         ...prev,
         isLoading: false,
         isPlaying: false,
-        error: '音频加载失败',
+        error: offline ? '当前网络不可用，无法加载音频' : '音频加载失败',
       }));
     };
 
@@ -286,6 +293,12 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
       {/* rslint-disable-next-line jsx-a11y/media-has-caption -- 纯音乐播放，歌词在播放器中单独展示 */}
       <audio ref={audioRef} preload="metadata" />
       {children}
+      <Snackbar
+        open={state.error !== null}
+        autoHideDuration={3000}
+        message={state.error}
+        onClose={() => setState((prev) => ({ ...prev, error: null }))}
+      />
     </PlayerContext.Provider>
   );
 }

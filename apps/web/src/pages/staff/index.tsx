@@ -71,7 +71,11 @@ export default function StaffPage() {
       <title>{pageTitle('Staff')}</title>
       <PageHeader title="Staff" />
       <Container sx={{ pt: { xs: 2, md: 4 } }}>
-        <PageState loading={isPending} error={error}>
+        <PageState
+          loading={isPending}
+          error={error}
+          hasData={data !== undefined}
+        >
           {data && (
             <Stack spacing={3}>
               <CloudSection

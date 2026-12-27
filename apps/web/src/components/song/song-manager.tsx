@@ -39,6 +39,7 @@ export function SongsManager() {
         <PageState
           loading={isPending}
           error={error}
+          hasData={data !== undefined}
           empty={data?.total === 0 && '暂无歌曲'}
         >
           {data?.items.map((song) => (

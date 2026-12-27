@@ -48,6 +48,7 @@ export default function StaffDetailPage() {
         <PageState
           loading={member.isPending || songs.isPending}
           error={member.error ?? songs.error}
+          hasData={songs.data !== undefined}
           empty={songs.data?.total === 0 && '暂无歌曲'}
         >
           {songs.data && <SongList songs={songs.data.items} />}

@@ -24,7 +24,11 @@ export default function ProfilePage() {
       <title>{pageTitle('个人信息')}</title>
       <PageHeader title="个人中心" />
       <Container sx={{ pt: { xs: 2, md: 4 } }}>
-        <PageState loading={isPending} error={error}>
+        <PageState
+          loading={isPending}
+          error={error}
+          hasData={user !== undefined}
+        >
           {user && (
             <Stack spacing={3}>
               <Card>

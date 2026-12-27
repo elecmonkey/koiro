@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FloatingPlayer } from '@/components/player';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { MobileHeaderProvider } from '@/stores/mobile-header';
+import { NetworkProvider } from '@/stores/network';
 import { PlayerProvider, usePlayer } from '@/stores/player';
 import { BottomNav } from './bottom-nav';
 import { Footer } from './footer';
@@ -16,6 +17,7 @@ import {
 } from './mobile-routes';
 import { MobileTopBar } from './mobile-top-bar';
 import { Navbar } from './navbar';
+import { NetworkBanner } from './network-banner';
 
 function LayoutShell() {
   const { pathname, search } = useLocation();
@@ -43,6 +45,7 @@ function LayoutShell() {
     <>
       <Navbar />
       <MobileTopBar />
+      <NetworkBanner />
       <Box
         sx={{
           display: 'flex',
@@ -69,13 +72,15 @@ function LayoutShell() {
   );
 }
 
-/** 所有页面共享的外壳：桌面端导航栏与页脚、移动端顶栏/底栏/下拉刷新、全局播放器 */
+/** 所有页面共享的外壳：桌面端导航栏与页脚、移动端顶栏/底栏/下拉刷新、网络状态条与全局播放器 */
 export function Layout() {
   return (
-    <PlayerProvider>
-      <MobileHeaderProvider>
-        <LayoutShell />
-      </MobileHeaderProvider>
-    </PlayerProvider>
+    <NetworkProvider>
+      <PlayerProvider>
+        <MobileHeaderProvider>
+          <LayoutShell />
+        </MobileHeaderProvider>
+      </PlayerProvider>
+    </NetworkProvider>
   );
 }

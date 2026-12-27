@@ -52,6 +52,7 @@ export function UsersManager() {
         <PageState
           loading={isPending}
           error={error}
+          hasData={data !== undefined}
           empty={data?.total === 0 && '暂无用户'}
         >
           {data?.items.map((user) => (

@@ -70,10 +70,14 @@ export function useMySongs({ q, page }: { q: string; page: number }) {
   });
 }
 
+/** 首页随机歌曲保留 10 分钟，短时间切 Tab 回来不乱跳，隔一阵冷启动自然换新 */
+const RANDOM_STALE_TIME_MS = 10 * 60 * 1000;
+
 export function useRandomSongs() {
   return useQuery({
     queryKey: queryKeys.randomSongs,
     queryFn: ({ signal }) => fetchRandomSongs({ signal }),
+    staleTime: RANDOM_STALE_TIME_MS,
   });
 }
 

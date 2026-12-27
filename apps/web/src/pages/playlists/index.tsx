@@ -54,6 +54,7 @@ export default function PlaylistsPage() {
         <PageState
           loading={isPending}
           error={error}
+          hasData={data !== undefined}
           empty={data?.total === 0 && '暂无播放列表'}
         >
           <Box

@@ -35,7 +35,11 @@ export default function SongDetailPage() {
         {notFound ? (
           <SongNotFound id={id} />
         ) : (
-          <PageState loading={isPending} error={error}>
+          <PageState
+            loading={isPending}
+            error={error}
+            hasData={song !== undefined}
+          >
             {song && (
               <SongHeader
                 song={song}

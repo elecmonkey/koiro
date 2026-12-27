@@ -69,6 +69,7 @@ export default function SearchPage() {
                 <PageState
                   loading={isPending}
                   error={error}
+                  hasData={data !== undefined}
                   empty={data?.total === 0 && '未找到匹配的结果'}
                 >
                   <Stack spacing={2}>

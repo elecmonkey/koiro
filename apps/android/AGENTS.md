@@ -5,8 +5,9 @@ Thin Kotlin WebView shell (zero AndroidX dependencies, `minSdk = 34`, `compileSd
 ## Architecture & Routing
 
 - **Packaged frontend**: `PackWebDist` in `app/build.gradle.kts` copies `apps/web/dist` into `assets/dist`, excluding `downloads/` (desktop CLI installer).
-- **Same-origin interception**: `WebDist` serves `assets/dist` under `https://koiro.elecmonkey.com/` so session cookies and backend `Origin` checks match a regular browser.
-- **Network pass-through**: `/api/*` and non-site origins (S3 covers and signed audio URLs) bypass `WebDist` and hit the network directly.
+- **Same-origin interception**: `WebDist` serves `assets/dist` under `https://koiro.elecmonkey.com/` so session cookies and backend `Origin` checks match a regular browser. Content-hashed files under `static/` are served with `Cache-Control: public, max-age=31536000, immutable`; `index.html` stays `no-cache`.
+- **Immutable image disk cache**: `ImageCache` intercepts public immutable image requests (`/img/<uuid>.<ext>`) and caches them in `cacheDir/img-cache/` (150 MB LRU, trimmed to 120 MB) so previously viewed covers and avatars load instantaneously even offline.
+- **Network pass-through**: `/api/*` and signed audio URLs bypass local caches and hit the network directly.
 - **SPA fallback**: `WebDist` tries opening the exact asset path first, returns `404` for missing files under `static/`, and falls back to `index.html` for all other routes (so routes containing dots such as `/staff/V.K克` still resolve).
 
 ## WebView & Platform Behaviors (`MainActivity.kt`)

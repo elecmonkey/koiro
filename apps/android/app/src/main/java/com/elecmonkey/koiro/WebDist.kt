@@ -38,7 +38,14 @@ class WebDist(
 
     private fun openAssetOrNull(file: String): WebResourceResponse? =
         try {
-            val headers = mapOf("Cache-Control" to "no-cache")
+            // Content-hashed bundles under static/ are immutable; index.html stays no-cache for instant app upgrades.
+            val cacheControl =
+                if (file.startsWith("static/")) {
+                    "public, max-age=31536000, immutable"
+                } else {
+                    "no-cache"
+                }
+            val headers = mapOf("Cache-Control" to cacheControl)
             WebResourceResponse(mimeType(file), "utf-8", 200, "OK", headers, assets.open("dist/$file"))
         } catch (_: IOException) {
             null

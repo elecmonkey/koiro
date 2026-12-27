@@ -3,12 +3,16 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorizeCli, fetchSession, login, logout } from '@/api';
 import { queryKeys } from './keys';
+import { clearPersistedCache } from './persist';
+
+/** 会话 5 分钟内复用本地缓存，冷启动后后台静默核验登录态；断网时仍保留本地缓存会话 */
+const SESSION_STALE_TIME_MS = 5 * 60 * 1000;
 
 export function useSession() {
   return useQuery({
     queryKey: queryKeys.session,
     queryFn: ({ signal }) => fetchSession({ signal }),
-    staleTime: Infinity,
+    staleTime: SESSION_STALE_TIME_MS,
   });
 }
 
@@ -29,6 +33,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: LoginRequest) => login(body),
     onSuccess: (session) => {
+      // 先清空上一位用户的磁盘缓存再写入新会话
+      void clearPersistedCache();
       // 先写入新会话：仍挂载的 useSession() 观察者（比如登录页）才能正常收到更新并跳转。
       // 反过来先 clear() 会把它们挂的 Query 对象连带销毁，后写入的数据会建在一个
       // 没有观察者的新 Query 上，页面要等下次挂载（比如手动刷新）才会跳转
@@ -50,6 +56,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {
+      void clearPersistedCache();
       const session = client.getQueryData<Session>(queryKeys.session);
       client.setQueryData<Session>(queryKeys.session, {
         user: null,

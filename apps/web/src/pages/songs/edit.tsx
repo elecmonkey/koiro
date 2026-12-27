@@ -23,6 +23,7 @@ export default function EditSongPage() {
       <PageState
         loading={input.isPending || song.isPending}
         error={input.error ?? song.error}
+        hasData={input.data !== undefined && song.data !== undefined}
       >
         {input.data && song.data && (
           <SongForm

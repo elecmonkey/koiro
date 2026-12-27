@@ -65,6 +65,7 @@ export function PlaylistSongsManager({
             <PageState
               loading={songs.isPending}
               error={songs.error}
+              hasData={songs.data !== undefined}
               empty={songs.data?.length === 0 && '暂无歌曲，点击上方按钮添加'}
             >
               {songs.data?.map((song, index) => (

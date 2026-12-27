@@ -44,6 +44,7 @@ export default function HomePage() {
           <PageState
             loading={playlists.isPending}
             error={playlists.error}
+            hasData={playlists.data !== undefined}
             empty={playlists.data?.length === 0 && '暂无歌单'}
           >
             <Box
@@ -87,6 +88,7 @@ export default function HomePage() {
           <PageState
             loading={songs.isPending}
             error={songs.error}
+            hasData={songs.data !== undefined}
             empty={songs.data?.length === 0 && '暂无歌曲'}
           >
             <Stack spacing={{ xs: 1.25, sm: 2 }}>

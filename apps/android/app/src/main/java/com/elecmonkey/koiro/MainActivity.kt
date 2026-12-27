@@ -26,6 +26,7 @@ import android.window.OnBackInvokedDispatcher
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
+    private lateinit var imageCache: ImageCache
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -38,7 +39,8 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
-        webView.webViewClient = Client(WebDist(assets))
+        imageCache = ImageCache(cacheDir)
+        webView.webViewClient = Client(WebDist(assets), imageCache)
         webView.webChromeClient = ChromeClient()
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             startDownload(url, userAgent, contentDisposition, mimetype)
@@ -79,6 +81,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         clearFileChooserCallback()
+        imageCache.close()
         root.removeView(webView)
         webView.destroy()
         super.onDestroy()
@@ -178,11 +181,12 @@ class MainActivity : Activity() {
 
     private inner class Client(
         private val dist: WebDist,
+        private val images: ImageCache,
     ) : WebViewClient() {
         override fun shouldInterceptRequest(
             view: WebView,
             request: WebResourceRequest,
-        ): WebResourceResponse? = dist.respond(request.url)
+        ): WebResourceResponse? = dist.respond(request.url) ?: images.respond(request)
 
         override fun shouldOverrideUrlLoading(
             view: WebView,

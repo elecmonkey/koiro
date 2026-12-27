@@ -25,7 +25,11 @@ export default function PlaylistDetailPage() {
     <Box component="main" sx={{ pb: { xs: 4, md: 8 } }}>
       <title>{pageTitle(playlist.data?.name ?? '播放列表')}</title>
       <Container sx={{ pt: { xs: 2.5, md: 6 } }}>
-        <PageState loading={playlist.isPending} error={playlist.error}>
+        <PageState
+          loading={playlist.isPending}
+          error={playlist.error}
+          hasData={playlist.data !== undefined}
+        >
           {playlist.data && <PlaylistHeader playlist={playlist.data} />}
         </PageState>
       </Container>
@@ -34,6 +38,7 @@ export default function PlaylistDetailPage() {
           <PageState
             loading={songs.isPending}
             error={songs.error}
+            hasData={songs.data !== undefined}
             empty={songs.data?.total === 0 && '暂无歌曲'}
           >
             {songs.data && <SongList songs={songs.data.items} />}
