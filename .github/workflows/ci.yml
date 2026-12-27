@@ -40,7 +40,8 @@ jobs:
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - 'rstack.config.ts'
-              - 'apps/**'
+              - 'apps/web/**'
+              - 'apps/cli/**'
               - 'packages/**'
             workflow:
               - '.github/workflows/**'

@@ -11,6 +11,7 @@ server/                 Rust 后端（axum + sqlx + PostgreSQL + S3），部署�
 
 apps/web/               前端 SPA（React + MUI，Rsbuild 构建），部署为静态站点
 apps/cli/               命令行工具 @koiro/cli，面向终端用户和 skill 脚本，直接分发给用户
+apps/android/           Android WebView 壳（Kotlin + Gradle），将 apps/web/dist 打进 APK，只让 /api/ 与媒体走网络
 
 packages/shared/        前后端共享的 TypeScript 类型与工具（含生成代码）
 packages/skill/         Claude Code 的 Agent Skill：koiro-agent，脚本化操作用户自己的数据，直接分发给用户
@@ -122,6 +123,7 @@ http/  →  api/  →  query/  →  stores/ / pages/ / components/
 ```bash
 pnpm install && pnpm dev          # 前端 3720（/api 代理到后端 3721），后端另起
 pnpm --filter @koiro/web build    # 前端 → apps/web/dist
+pnpm apk                          # 构建前端并打包签名 APK → apps/android/app/build/outputs/apk/release/app-release.apk
 cargo build --release -p koiro-server   # 后端 → target/release/koiro-server
 pnpm exec rs check --type-check   # 前端 lint + 格式 + 类型检查（根目录执行）
 pnpm --filter @koiro/server check # 后端 clippy + fmt 检查

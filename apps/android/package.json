@@ -1,0 +1,11 @@
+{
+  "name": "@koiro/android",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "./build-apk.sh"
+  },
+  "devDependencies": {
+    "@koiro/web": "workspace:*"
+  }
+}

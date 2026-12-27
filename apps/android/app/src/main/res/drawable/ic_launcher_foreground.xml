@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 「こ」 mark from apps/web/public/icon.svg, centered inside the 108dp adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.073"
+        android:scaleY="0.073"
+        android:translateX="17.94"
+        android:translateY="6.62">
+        <path android:pathData="M509 1020C625 1020 725 1007 780 988C823 972 835 959 835 927C835 885 774 863 737 863C709 863 630 907 477 907C279 907 238 828 228 687L208 688C153 881 217 1020 509 1020ZM347 515L356 530C445 491 534 456 594 441C631 431 669 425 701 419C737 412 753 397 753 369C753 331 676 300 628 300C580 300 554 326 422 326C342 326 302 317 244 278L233 288C272 393 358 406 461 410C473 411 474 414 466 421C437 445 386 486 347 515Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="835"
+                    android:endY="1020"
+                    android:startX="153"
+                    android:startY="278"
+                    android:type="linear">
+                    <item
+                        android:color="#FF2D6B5F"
+                        android:offset="0" />
+                    <item
+                        android:color="#FF8B5B3B"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

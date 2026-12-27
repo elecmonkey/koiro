@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches Koiro's warm paper palette from apps/web/src/theme.ts and apps/web/public/icon.svg. -->
+<resources>
+    <color name="background">#F6F3EF</color>
+    <color name="icon_background">#FDFAF6</color>
+    <color name="foreground">#1F1A16</color>
+</resources>
