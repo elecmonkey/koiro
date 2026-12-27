@@ -19,7 +19,10 @@ import { Snackbar } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { audioUrl, fetchSong } from '@/api';
 import { queryKeys } from '@/query';
-import { recordNativeTrackMeta } from '@/utils/native-shell';
+import {
+  deleteNativeAudioItem,
+  recordNativeTrackMeta,
+} from '@/utils/native-shell';
 
 /** 正在播放的一个音频版本 */
 export interface Track {
@@ -100,6 +103,8 @@ interface PlayerProviderProps {
 
 export function PlayerProvider({ children }: PlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const trackRef = useRef<Track | null>(null);
+  const retriedVersionRef = useRef<AudioVersionId | null>(null);
 
   const client = useQueryClient();
 
@@ -135,6 +140,8 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
   // 播放新曲目
   const play = useCallback(
     async (track: Track, lyrics?: Lyrics | null) => {
+      trackRef.current = track;
+      retriedVersionRef.current = null;
       setState((prev) => ({
         ...prev,
         track,
@@ -165,6 +172,9 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
           setState((prev) => ({ ...prev, isPlaying: true, isLoading: false }));
         }
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
         const offline = typeof navigator !== 'undefined' && !navigator.onLine;
         setState((prev) => ({
           ...prev,
@@ -195,17 +205,22 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
   }, []);
 
   const stop = useCallback(() => {
+    trackRef.current = null;
+    retriedVersionRef.current = null;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
       audio.currentTime = 0;
-      audio.src = '';
+      audio.removeAttribute('src');
+      audio.load();
     }
     setState((prev) => ({
       ...prev,
       track: null,
       lyrics: null,
       isPlaying: false,
+      isLoading: false,
+      error: null,
       currentTime: 0,
       duration: 0,
     }));
@@ -241,7 +256,34 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     };
 
     const handleError = () => {
+      const currentTrack = trackRef.current;
+      // 关闭播放器清空 src 时不弹伪错误
+      if (!audio.getAttribute('src') || !currentTrack) return;
+
       const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+
+      // Android 壳下若本地音频缓存损坏，自动清理该条缓存并回退网络重试一次
+      if (
+        typeof __ANDROID_SHELL__ !== 'undefined' &&
+        __ANDROID_SHELL__ &&
+        !offline &&
+        retriedVersionRef.current !== currentTrack.versionId
+      ) {
+        retriedVersionRef.current = currentTrack.versionId;
+        void (async () => {
+          await deleteNativeAudioItem(currentTrack.versionId);
+          if (trackRef.current?.versionId !== currentTrack.versionId) return;
+          audio.src = audioUrl(currentTrack.versionId);
+          audio.load();
+          try {
+            await audio.play();
+          } catch {
+            // ignore
+          }
+        })();
+        return;
+      }
+
       setState((prev) => ({
         ...prev,
         isLoading: false,

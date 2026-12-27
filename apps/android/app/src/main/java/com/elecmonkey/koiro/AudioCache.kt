@@ -47,6 +47,7 @@ class AudioCache(
     private val dir = File(cacheRoot, "audio-cache").apply { mkdirs() }
     private val worker = Executors.newSingleThreadExecutor()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    private val activeDiskServed = ConcurrentHashMap.newKeySet<String>()
     private val lastCheckedAt = ConcurrentHashMap<String, Long>()
     private val trackMetaMemory = ConcurrentHashMap<String, TrackMeta>()
 
@@ -66,14 +67,25 @@ class AudioCache(
 
         val dataFile = dataFile(versionId)
         val cookie = CookieManager.getInstance().getCookie(url.toString())
+        val rangeHeader = request.requestHeaders["Range"] ?: request.requestHeaders["range"]
+        val isInitialRequest = isInitialRangeRequest(rangeHeader)
 
         if (dataFile.isFile && dataFile.length() > 0L) {
-            dataFile.setLastModified(System.currentTimeMillis())
-            val meta = readMeta(versionId)
-            scheduleValidationIfDue(versionId, url.toString(), cookie, meta.objectKey)
-            return serveFile(dataFile, meta.mime, request.requestHeaders["Range"] ?: request.requestHeaders["range"])
+            // Do not hijack mid-file seek requests for a playback that originally started streaming from S3,
+            // otherwise Chromium aborts when the response ETag/source switches mid-stream.
+            if (isInitialRequest || versionId in activeDiskServed) {
+                activeDiskServed.add(versionId)
+                dataFile.setLastModified(System.currentTimeMillis())
+                val meta = readMeta(versionId)
+                scheduleValidationIfDue(versionId, url.toString(), cookie, meta.objectKey)
+                return serveFile(versionId, dataFile, meta.mime, rangeHeader)
+            }
+            return null
         }
 
+        if (isInitialRequest) {
+            activeDiskServed.remove(versionId)
+        }
         // First play: stream via WebView immediately while caching the full track in the background.
         scheduleDownload(versionId, url.toString(), cookie)
         return null
@@ -128,6 +140,7 @@ class AudioCache(
 
     fun deleteItem(versionId: String): Boolean {
         if (!isSafeId(versionId)) return false
+        activeDiskServed.remove(versionId)
         lastCheckedAt.remove(versionId)
         val removed = dataFile(versionId).delete()
         metaFile(versionId).delete()
@@ -135,6 +148,7 @@ class AudioCache(
     }
 
     fun clear() {
+        activeDiskServed.clear()
         lastCheckedAt.clear()
         dir.listFiles()?.forEach { it.delete() }
     }
@@ -246,24 +260,45 @@ class AudioCache(
                 }
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return
 
+            val rawContentType = connection.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            if (
+                rawContentType.startsWith("text/") ||
+                rawContentType == "application/json" ||
+                rawContentType == "application/xml"
+            ) {
+                return
+            }
             val contentType =
-                connection.contentType
-                    ?.substringBefore(';')
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() && it != "application/octet-stream" }
+                rawContentType
+                    .takeIf { it.isNotEmpty() && it != "application/octet-stream" }
                     ?: guessAudioMime(objectKey)
+
+            val expectedLength = connection.contentLengthLong
 
             dir.mkdirs()
             tmp = File.createTempFile("audio-", ".tmp", dir)
+            var downloaded = 0L
             connection.inputStream.use { input ->
                 FileOutputStream(tmp).use { output ->
-                    input.copyTo(output, bufferSize = 32 * 1024)
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                    }
                 }
             }
-            if (tmp.length() == 0L) {
+            if (downloaded <= 0L || (expectedLength > 0L && downloaded != expectedLength)) {
                 tmp.delete()
                 return
             }
+
+            // Write metadata before exposing the `.bin` file so concurrent readers see the right MIME type.
+            val existing = trackMetaMemory[versionId] ?: readMeta(versionId)
+            val updated = existing.copy(mime = contentType, objectKey = objectKey)
+            trackMetaMemory[versionId] = updated
+            writeMeta(versionId, updated)
 
             val target = dataFile(versionId)
             if (!tmp.renameTo(target)) {
@@ -274,10 +309,6 @@ class AudioCache(
                 }
             }
 
-            val existing = trackMetaMemory[versionId] ?: readMeta(versionId)
-            val updated = existing.copy(mime = contentType, objectKey = objectKey)
-            trackMetaMemory[versionId] = updated
-            writeMeta(versionId, updated)
             lastCheckedAt[versionId] = System.currentTimeMillis()
             trimIfNeeded()
         } catch (_: IOException) {
@@ -288,6 +319,7 @@ class AudioCache(
     }
 
     private fun serveFile(
+        versionId: String,
         file: File,
         mime: String,
         rangeHeader: String?,
@@ -295,10 +327,12 @@ class AudioCache(
         val totalLength = file.length()
         if (totalLength <= 0L) return null
 
+        // Local disk is already the cache; disable Chromium's HTTP cache to prevent 206 range splicing bugs.
         val baseHeaders =
             mutableMapOf(
                 "Accept-Ranges" to "bytes",
-                "Cache-Control" to "private, max-age=86400",
+                "Cache-Control" to "no-store",
+                "ETag" to "\"$versionId-$totalLength\"",
             )
 
         if (rangeHeader.isNullOrBlank()) {
@@ -340,6 +374,12 @@ class AudioCache(
         } catch (_: IOException) {
             null
         }
+    }
+
+    private fun isInitialRangeRequest(header: String?): Boolean {
+        if (header.isNullOrBlank()) return true
+        val spec = header.trim().removePrefix("bytes=").substringBefore(',').trim()
+        return spec.startsWith("0-")
     }
 
     private fun parseRange(
