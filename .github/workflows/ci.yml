@@ -188,18 +188,110 @@ jobs:
           printf '%s\n' "$KOIRO_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
           chmod 600 "$RUNNER_TEMP/ssh/key" "$RUNNER_TEMP/ssh/known_hosts"
 
-      # rsync 的目标固定为 staging/koiro-server，那里保存着上一次发布的二进制，
-      # 块级增量因此生效。传向每次都不同的 releases/<SHA>/ 会退化成全量传输。
-      - name: Upload binary to staging
+      - name: Inspect remote staged binary
+        id: remote-staging
         run: |
           set -euo pipefail
-          rsync --ignore-times --compress --stats \
-            --partial --partial-dir=.rsync-partial \
-            -e "ssh -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes \
-                -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts \
-                -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8" \
-            target/release/koiro-server \
-            "$KOIRO_USERNAME@$KOIRO_HOST:$KOIRO_WORKDIR/api/staging/koiro-server"
+          remote_sha="$(
+            ssh -i "$RUNNER_TEMP/ssh/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+              -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
+              "$KOIRO_USERNAME@$KOIRO_HOST" \
+              "if [ -f '$KOIRO_WORKDIR/api/staging/koiro-server' ]; then sha256sum '$KOIRO_WORKDIR/api/staging/koiro-server' | awk '{print \$1}'; else echo none; fi"
+          )"
+          [[ "$remote_sha" =~ ^([0-9a-f]{64}|none)$ ]]
+          new_sha="$(sha256sum target/release/koiro-server | awk '{print $1}')"
+          echo "remote_sha=$remote_sha" >> "$GITHUB_OUTPUT"
+          echo "new_sha=$new_sha" >> "$GITHUB_OUTPUT"
+          echo "remote_sha=$remote_sha new_sha=$new_sha"
+
+      - name: Restore previous release binary for delta
+        if: >-
+          steps.remote-staging.outputs.remote_sha != 'none' &&
+          steps.remote-staging.outputs.remote_sha != steps.remote-staging.outputs.new_sha
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/binary-cache/koiro-server
+          key: koiro-server-bin-${{ steps.remote-staging.outputs.remote_sha }}
+
+      # 优先用 zstd --patch-from 做二进制真差分，并和全量 zstd -19 比大小取更小者
+      - name: Upload binary to staging
+        env:
+          REMOTE_SHA: ${{ steps.remote-staging.outputs.remote_sha }}
+          NEW_SHA: ${{ steps.remote-staging.outputs.new_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$REMOTE_SHA" == "$NEW_SHA" ]]; then
+            echo "Remote staging binary already matches $NEW_SHA; skipping upload."
+            exit 0
+          fi
+
+          command -v zstd >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq zstd)
+
+          SSH_OPTS=(
+            -i "$RUNNER_TEMP/ssh/key"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts"
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=8
+          )
+          SSH_CMD="ssh -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8"
+          BIN="target/release/koiro-server"
+          PREV="$RUNNER_TEMP/binary-cache/koiro-server"
+
+          FULL="$RUNNER_TEMP/koiro-server.full.zst"
+          zstd -19 --long=27 -T0 --force "$BIN" -o "$FULL"
+          full_size="$(stat -c%s "$FULL")"
+          mode="full"
+          payload="$FULL"
+
+          if [[ -f "$PREV" ]] && [[ "$(sha256sum "$PREV" | awk '{print $1}')" == "$REMOTE_SHA" ]]; then
+            PATCH="$RUNNER_TEMP/koiro-server.patch.zst"
+            zstd --patch-from="$PREV" -19 --long=27 -T0 --force "$BIN" -o "$PATCH"
+            patch_size="$(stat -c%s "$PATCH")"
+            echo "binary=$(stat -c%s "$BIN")B full_zst=${full_size}B patch_zst=${patch_size}B"
+            if (( patch_size < full_size )); then
+              mode="patch"
+              payload="$PATCH"
+            fi
+          else
+            echo "binary=$(stat -c%s "$BIN")B full_zst=${full_size}B (no cached base for $REMOTE_SHA)"
+          fi
+
+          echo "Uploading ($mode): $(stat -c%s "$payload") bytes"
+          rsync --ignore-times --stats --partial --partial-dir=.rsync-partial \
+            -e "$SSH_CMD" \
+            "$payload" \
+            "$KOIRO_USERNAME@$KOIRO_HOST:$KOIRO_WORKDIR/api/staging/.upload.zst"
+
+          patch_flag=""
+          if [[ "$mode" == "patch" ]]; then
+            patch_flag="--patch-from='$KOIRO_WORKDIR/api/staging/koiro-server'"
+          fi
+          remote_cmd="set -eu; \
+            zstd -d --long=27 $patch_flag --force \
+              '$KOIRO_WORKDIR/api/staging/.upload.zst' -o '$KOIRO_WORKDIR/api/staging/.koiro-server.new'; \
+            printf '%s  %s\n' '$NEW_SHA' '$KOIRO_WORKDIR/api/staging/.koiro-server.new' | sha256sum -c -; \
+            chmod 755 '$KOIRO_WORKDIR/api/staging/.koiro-server.new'; \
+            mv -f '$KOIRO_WORKDIR/api/staging/.koiro-server.new' '$KOIRO_WORKDIR/api/staging/koiro-server'; \
+            rm -f '$KOIRO_WORKDIR/api/staging/.upload.zst'"
+
+          ssh "${SSH_OPTS[@]}" "$KOIRO_USERNAME@$KOIRO_HOST" "$remote_cmd"
+
+          mkdir -p "$RUNNER_TEMP/binary-cache"
+          cp -f "$BIN" "$PREV"
+
+      - name: Save uploaded binary for future deltas
+        if: steps.remote-staging.outputs.remote_sha != steps.remote-staging.outputs.new_sha
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/binary-cache/koiro-server
+          key: koiro-server-bin-${{ steps.remote-staging.outputs.new_sha }}
 
       - name: Activate release
         run: |

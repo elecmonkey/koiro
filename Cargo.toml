@@ -9,6 +9,8 @@ license = "MIT"
 [profile.release]
 lto = "thin"
 strip = true
+codegen-units = 1
+panic = "abort"
 
 # 依赖在开发构建里也开优化：scrypt 未优化时慢几十倍（登录要好几秒）
 [profile.dev.package."*"]
