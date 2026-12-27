@@ -19,12 +19,19 @@ type SongCardProps = {
   showPlayButton?: boolean;
 };
 
-/** 移动端紧凑副标题：把主要 Staff 折叠成清爽的一行文字 */
+/** 移动端紧凑副标题：去重列出参与人名，不展示岗位前缀 */
 function staffSummary(staff: SongSummary['staff']): string {
-  return staff
-    .slice(0, 3)
-    .map((credit) => `${credit.role} ${credit.names.join('、')}`)
-    .join(' · ');
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const credit of staff) {
+    for (const raw of credit.names) {
+      const name = raw.trim();
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names.join(' · ');
 }
 
 export function SongCard({ song, showPlayButton = true }: SongCardProps) {
