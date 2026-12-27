@@ -114,11 +114,7 @@ export type Language = "zh" | "en" | "ja" | "ko" | "yue" | "nan";
  */
 export type LanguageStat = { language: Language, songCount: number, };
 
-export type LoginRequest = { email: string, password: string, 
-/**
- * 登录有效期（天）：1、7、30 或 180
- */
-ttlDays: number, };
+export type LoginRequest = { email: string, password: string, };
 
 /**
  * 一行歌词：一个时间点上显示的一句

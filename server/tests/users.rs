@@ -1,8 +1,15 @@
 mod support;
 
-use axum::http::StatusCode;
+use axum::{
+    body::Body,
+    http::{Request, StatusCode, header},
+};
+use http_body_util::BodyExt;
+use koiro_server::auth::{hash_password, session};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use support::{app, create_playlist, insert_user, send};
+use tower::ServiceExt;
 
 const VIEW: i32 = 1;
 const DOWNLOAD: i32 = 2;
@@ -61,4 +68,135 @@ async fn admin_cannot_delete_self(pool: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn session_auto_renews_aging_cookie_to_180_days(pool: PgPool) {
+    let (router, state) = app(pool.clone());
+    let user_id = insert_user(&pool, "alice@test.koiro", VIEW).await;
+
+    // 1. Fresh 180-day cookie should NOT re-issue Set-Cookie
+    let fresh = session::issue_token(&state, user_id, 0, session::SESSION_TTL_DAYS)
+        .expect("issue fresh token")
+        .token;
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/auth/session")
+                .header(header::COOKIE, format!("{}={fresh}", session::COOKIE_NAME))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp.headers().get(header::SET_COOKIE).is_none());
+
+    // 2. Cookie with <179 days remaining (e.g. legacy 7-day cookie) auto-renews to 180 days
+    let old = session::issue_token(&state, user_id, 0, 7)
+        .expect("issue short token")
+        .token;
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/auth/session")
+                .header(header::COOKIE, format!("{}={old}", session::COOKIE_NAME))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let set_cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .expect("should renew cookie")
+        .to_str()
+        .unwrap();
+    assert!(set_cookie.contains("Max-Age=15552000"), "{set_cookie}");
+}
+
+#[sqlx::test]
+async fn password_change_invalidates_old_tokens_and_refreshes_current_cookie(pool: PgPool) {
+    let (router, state) = app(pool.clone());
+    let old_hash = hash_password("oldpass123");
+    let user_id = sqlx::query_scalar::<_, koiro_server::api::UserId>(
+        "INSERT INTO users (email, display_name, password_hash, permissions) \
+         VALUES ($1, $1, $2, $3) \
+         RETURNING id",
+    )
+    .bind("bob@test.koiro")
+    .bind(&old_hash)
+    .bind(VIEW)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let old_token = session::issue_token(&state, user_id, 0, session::SESSION_TTL_DAYS)
+        .expect("issue token")
+        .token;
+
+    // Change own password via cookie-authenticated PATCH /profile
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/profile")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{}={old_token}", session::COOKIE_NAME))
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "password": { "current": "oldpass123", "new": "newpass456" }
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // Current browser receives a fresh cookie with incremented token_version
+    let new_cookie_header = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .expect("should re-issue cookie")
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let new_cookie_pair = new_cookie_header.split(';').next().unwrap();
+
+    // Old token from another device is immediately rejected
+    let old_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/profile")
+                .header(header::AUTHORIZATION, format!("Bearer {old_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(old_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // New cookie continues to work
+    let new_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/profile")
+                .header(header::COOKIE, new_cookie_pair)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(new_resp.status(), StatusCode::OK);
+    let body: Value =
+        serde_json::from_slice(&new_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(body["email"], "bob@test.koiro");
 }

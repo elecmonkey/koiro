@@ -30,9 +30,6 @@ async fn login(
     jar: CookieJar,
     Json(body): Json<LoginRequest>,
 ) -> AppResult<(CookieJar, Json<Session>)> {
-    if !session::ALLOWED_TTL_DAYS.contains(&body.ttl_days) {
-        return Err(AppError::BadRequest("登录有效期只能是 1、7、30 或 180 天".into()));
-    }
     let email = body.email.trim();
     // 失败过多时在查库、哈希之前就拒绝
     let ip = client_ip(peer, &headers);
@@ -53,7 +50,7 @@ async fn login(
     let user = user.ok_or(AppError::Unauthorized("邮箱或密码错误"))?;
     state.login_limit.succeeded(ip).await;
 
-    let cookie = session::issue_cookie(&state, user.id, body.ttl_days)?;
+    let cookie = session::issue_cookie(&state, user.id, user.token_version, session::SESSION_TTL_DAYS)?;
     Ok((
         jar.add(cookie),
         Json(Session {
@@ -67,9 +64,28 @@ async fn logout(State(state): State<AppState>, jar: CookieJar) -> (CookieJar, St
     (jar.add(session::removal_cookie(&state)), StatusCode::NO_CONTENT)
 }
 
-async fn current_session(State(state): State<AppState>, MaybeUser(user): MaybeUser) -> Json<Session> {
-    Json(Session {
-        user: user.map(|user| user.to_api(&state)),
-        allow_anonymous: state.config.allow_anonymous,
-    })
+async fn current_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mut jar: CookieJar,
+    MaybeUser(user): MaybeUser,
+) -> AppResult<(CookieJar, Json<Session>)> {
+    if let Some(ref account) = user
+        && session::session_from_headers(&headers, &state).is_some_and(|s| s.should_renew)
+    {
+        let cookie = session::issue_cookie(
+            &state,
+            account.id,
+            account.token_version,
+            session::SESSION_TTL_DAYS,
+        )?;
+        jar = jar.add(cookie);
+    }
+    Ok((
+        jar,
+        Json(Session {
+            user: user.map(|user| user.to_api(&state)),
+            allow_anonymous: state.config.allow_anonymous,
+        }),
+    ))
 }

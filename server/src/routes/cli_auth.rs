@@ -151,7 +151,7 @@ async fn exchange(
     if user.permissions.is_disabled() {
         return Err(AppError::Forbidden);
     }
-    let issued = session::issue_token(&state, grant.user_id, CLI_TOKEN_TTL_DAYS)?;
+    let issued = session::issue_token(&state, grant.user_id, user.token_version, CLI_TOKEN_TTL_DAYS)?;
     Ok(Json(CliToken {
         token: issued.token,
         expires_at: issued.expires_at,

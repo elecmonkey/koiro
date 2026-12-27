@@ -73,7 +73,7 @@ pub async fn insert_user(pool: &PgPool, email: &str, permission_bits: i32) -> Us
 
 /// 直接签一个会话 token，拼成 `Authorization: Bearer` 头
 fn bearer(state: &AppState, user_id: UserId) -> (header::HeaderName, header::HeaderValue) {
-    let token = session::issue_token(state, user_id, 1)
+    let token = session::issue_token(state, user_id, 0, 1)
         .expect("issue token")
         .token;
     (

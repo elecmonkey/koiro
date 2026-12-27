@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { ApiError } from '@/http';
 import { useLogin } from '@/query';
 import {
@@ -7,7 +6,6 @@ import {
   Card,
   CardContent,
   Container,
-  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -15,7 +13,6 @@ import {
 
 export function LoginForm() {
   const login = useLogin();
-  const [ttlDays, setTtlDays] = useState('7');
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -25,7 +22,6 @@ export function LoginForm() {
       .mutateAsync({
         email: formValue(formData, 'email').trim(),
         password: formValue(formData, 'password'),
-        ttlDays: Number(ttlDays),
       })
       .catch(() => undefined);
   };
@@ -54,17 +50,6 @@ export function LoginForm() {
                   fullWidth
                   required
                 />
-                <TextField
-                  select
-                  label="有效期"
-                  value={ttlDays}
-                  onChange={(event) => setTtlDays(event.target.value)}
-                >
-                  <MenuItem value="1">1 天</MenuItem>
-                  <MenuItem value="7">7 天</MenuItem>
-                  <MenuItem value="30">30 天</MenuItem>
-                  <MenuItem value="180">180 天</MenuItem>
-                </TextField>
               </Stack>
               {login.error ? (
                 <Typography variant="body2" color="error">

@@ -2,14 +2,15 @@ use axum::{
     Router,
     body::Bytes,
     extract::{DefaultBodyLimit, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     routing::{get, patch, post},
 };
+use axum_extra::extract::CookieJar;
 
 use super::extract::{Json, Path, Query};
 use crate::{
     api::{Page, PageQuery, ProfilePatch, User, UserFilter, UserId, UserInput, UserPatch},
-    auth::{Admin, Auth, LoggedIn, Permissions},
+    auth::{Admin, Auth, LoggedIn, Permissions, session},
     db::like_pattern,
     error::{AppError, AppResult},
     images::MAX_IMAGE_BYTES,
@@ -66,16 +67,16 @@ async fn list(
     )
     .fetch_one(&state.pool)
     .await?;
-    let rows = sqlx::query_as!(
-        AccountRow,
-        r#"SELECT id AS "id: UserId", email, display_name, avatar_object_id, permissions, created_at, updated_at
-           FROM users
-           WHERE email ILIKE $1 OR display_name ILIKE $1
-           ORDER BY created_at DESC, id LIMIT $2 OFFSET $3"#,
-        pattern,
-        page.limit(),
-        page.offset()
+    let rows = sqlx::query_as::<_, AccountRow>(
+        "SELECT id, email, display_name, avatar_object_id, permissions, \
+                token_version, created_at, updated_at \
+         FROM users \
+         WHERE email ILIKE $1 OR display_name ILIKE $1 \
+         ORDER BY created_at DESC, id LIMIT $2 OFFSET $3",
     )
+    .bind(&pattern)
+    .bind(page.limit())
+    .bind(page.offset())
     .fetch_all(&state.pool)
     .await?;
     let users = rows
@@ -98,16 +99,16 @@ async fn create(
     check_password(&body.password)?;
     let password_hash = state.hasher.hash(body.password).await?;
     // 新用户不在缓存中，首次访问时按需加载
-    let row = sqlx::query_as!(
-        AccountRow,
-        r#"INSERT INTO users (email, display_name, password_hash, permissions) VALUES ($1, $2, $3, $4)
-           ON CONFLICT (email) DO NOTHING
-           RETURNING id AS "id: UserId", email, display_name, avatar_object_id, permissions, created_at, updated_at"#,
-        email,
-        display_name,
-        password_hash,
-        Permissions::from_list(&body.permissions).bits()
+    let row = sqlx::query_as::<_, AccountRow>(
+        "INSERT INTO users (email, display_name, password_hash, permissions) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (email) DO NOTHING \
+         RETURNING id, email, display_name, avatar_object_id, permissions, \
+                   token_version, created_at, updated_at",
     )
+    .bind(email)
+    .bind(&display_name)
+    .bind(&password_hash)
+    .bind(Permissions::from_list(&body.permissions).bits())
     .fetch_optional(&state.pool)
     .await?
     .ok_or_else(|| AppError::Conflict("该邮箱已被注册".into()))?;
@@ -145,20 +146,20 @@ async fn update(
     let user = state
         .users
         .write(id, || async move {
-            let row = sqlx::query_as!(
-                AccountRow,
-                r#"UPDATE users SET
-                       display_name = COALESCE($2, display_name),
-                       password_hash = COALESCE($3, password_hash),
-                       permissions = COALESCE($4, permissions)
-                   WHERE id = $1
-                   RETURNING id AS "id: UserId", email, display_name, avatar_object_id, permissions,
-                             created_at, updated_at"#,
-                id as UserId,
-                display_name,
-                password_hash,
-                permissions.map(Permissions::bits)
+            let row = sqlx::query_as::<_, AccountRow>(
+                "UPDATE users SET \
+                     display_name = COALESCE($2, display_name), \
+                     password_hash = COALESCE($3, password_hash), \
+                     token_version = CASE WHEN $3 IS NOT NULL THEN token_version + 1 ELSE token_version END, \
+                     permissions = COALESCE($4, permissions) \
+                 WHERE id = $1 \
+                 RETURNING id, email, display_name, avatar_object_id, permissions, \
+                           token_version, created_at, updated_at",
             )
+            .bind(id)
+            .bind(display_name)
+            .bind(password_hash)
+            .bind(permissions.map(Permissions::bits))
             .fetch_optional(&pool)
             .await?;
             Ok(row.map(Account::from))
@@ -215,12 +216,15 @@ async fn profile(State(state): State<AppState>, auth: Auth<LoggedIn>) -> Json<Us
     Json(auth.to_api(&state))
 }
 
-/// 修改自己的昵称，或验证当前密码后修改密码
+/// 修改自己的昵称，或验证当前密码后修改密码；修改密码会递增 `token_version` 使其他设备立即失效，
+/// 并为当前使用 Cookie 的浏览器顺手换发新会话 Cookie
 async fn update_profile(
     State(state): State<AppState>,
+    headers: HeaderMap,
+    mut jar: CookieJar,
     auth: Auth<LoggedIn>,
     Json(body): Json<ProfilePatch>,
-) -> AppResult<Json<User>> {
+) -> AppResult<(CookieJar, Json<User>)> {
     let id = auth.id;
     let display_name = body
         .display_name
@@ -240,32 +244,37 @@ async fn update_profile(
         }
         None => None,
     };
-    if display_name.is_none() && password_hash.is_none() {
-        return Ok(Json(auth.to_api(&state)));
+    let password_changed = password_hash.is_some();
+    if display_name.is_none() && !password_changed {
+        return Ok((jar, Json(auth.to_api(&state))));
     }
     let pool = state.pool.clone();
     let user = state
         .users
         .write(id, || async move {
-            let row = sqlx::query_as!(
-                AccountRow,
-                r#"UPDATE users SET
-                       display_name = COALESCE($2, display_name),
-                       password_hash = COALESCE($3, password_hash)
-                   WHERE id = $1
-                   RETURNING id AS "id: UserId", email, display_name, avatar_object_id, permissions,
-                             created_at, updated_at"#,
-                id as UserId,
-                display_name,
-                password_hash
+            let row = sqlx::query_as::<_, AccountRow>(
+                "UPDATE users SET \
+                     display_name = COALESCE($2, display_name), \
+                     password_hash = COALESCE($3, password_hash), \
+                     token_version = CASE WHEN $3 IS NOT NULL THEN token_version + 1 ELSE token_version END \
+                 WHERE id = $1 \
+                 RETURNING id, email, display_name, avatar_object_id, permissions, \
+                           token_version, created_at, updated_at",
             )
+            .bind(id)
+            .bind(display_name)
+            .bind(password_hash)
             .fetch_optional(&pool)
             .await?;
             Ok(row.map(Account::from))
         })
         .await?
         .ok_or(AppError::NotFound)?;
-    Ok(Json(user.to_api(&state)))
+    if password_changed && session::session_from_headers(&headers, &state).is_some_and(|s| s.from_cookie) {
+        let cookie = session::issue_cookie(&state, user.id, user.token_version, session::SESSION_TTL_DAYS)?;
+        jar = jar.add(cookie);
+    }
+    Ok((jar, Json(user.to_api(&state))))
 }
 
 /// 上传并设为自己的头像；请求体即图片原始字节。和歌曲/歌单封面一样存进公开的 img/ 前缀，
@@ -281,14 +290,13 @@ async fn upload_avatar(
     let user = state
         .users
         .write(id, || async move {
-            let row = sqlx::query_as!(
-                AccountRow,
-                r#"UPDATE users SET avatar_object_id = $2 WHERE id = $1
-                   RETURNING id AS "id: UserId", email, display_name, avatar_object_id, permissions,
-                             created_at, updated_at"#,
-                id as UserId,
-                image.object_id,
+            let row = sqlx::query_as::<_, AccountRow>(
+                "UPDATE users SET avatar_object_id = $2 WHERE id = $1 \
+                 RETURNING id, email, display_name, avatar_object_id, permissions, \
+                           token_version, created_at, updated_at",
             )
+            .bind(id)
+            .bind(image.object_id)
             .fetch_optional(&pool)
             .await?;
             Ok(row.map(Account::from))

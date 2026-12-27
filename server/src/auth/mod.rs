@@ -115,10 +115,15 @@ impl FromRequestParts<AppState> for MaybeUser {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let Some(user_id) = session::user_id_from_headers(&parts.headers, state) else {
+        let Some(verified) = session::session_from_headers(&parts.headers, state) else {
             return Ok(Self(None));
         };
-        Ok(Self(state.users.get(user_id).await?))
+        let user = state
+            .users
+            .get(verified.user_id)
+            .await?
+            .filter(|account| account.token_version == verified.token_version);
+        Ok(Self(user))
     }
 }
 

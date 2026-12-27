@@ -85,11 +85,11 @@ async fn add(pool: &PgPool) -> anyhow::Result<()> {
 async fn passwd(pool: &PgPool, email: &str) -> anyhow::Result<()> {
     let password = ask_password()?;
     let password_hash = hash_password(&password);
-    let updated = sqlx::query!(
-        "UPDATE users SET password_hash = $2 WHERE email = $1",
-        email,
-        password_hash
+    let updated = sqlx::query(
+        "UPDATE users SET password_hash = $2, token_version = token_version + 1 WHERE email = $1",
     )
+    .bind(email)
+    .bind(&password_hash)
     .execute(pool)
     .await?
     .rows_affected();

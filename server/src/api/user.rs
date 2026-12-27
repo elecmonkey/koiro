@@ -64,8 +64,6 @@ pub struct Session {
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
-    /// 登录有效期（天）：1、7、30 或 180
-    pub ttl_days: i64,
 }
 
 /// 用户列表的筛选条件（查询字符串）

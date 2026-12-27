@@ -26,6 +26,7 @@ pub struct Account {
     pub display_name: String,
     pub avatar_object_id: Option<String>,
     pub permissions: Permissions,
+    pub token_version: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -48,12 +49,14 @@ impl Account {
 }
 
 /// `SELECT` / `RETURNING` 读出的账号行；`permissions` 是位掩码
+#[derive(sqlx::FromRow)]
 pub struct AccountRow {
     pub id: UserId,
     pub email: String,
     pub display_name: String,
     pub avatar_object_id: Option<String>,
     pub permissions: i32,
+    pub token_version: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -66,6 +69,7 @@ impl From<AccountRow> for Account {
             display_name: row.display_name,
             avatar_object_id: row.avatar_object_id,
             permissions: Permissions::from_bits(row.permissions),
+            token_version: row.token_version,
             created_at: row.created_at,
             updated_at: row.updated_at,
         }
@@ -152,12 +156,12 @@ impl UserCache {
 }
 
 async fn load(pool: &PgPool, id: UserId) -> Result<Option<Account>, AppError> {
-    let row = sqlx::query_as!(
-        AccountRow,
-        r#"SELECT id AS "id: UserId", email, display_name, avatar_object_id, permissions, created_at, updated_at
-           FROM users WHERE id = $1"#,
-        id as UserId
+    let row = sqlx::query_as::<_, AccountRow>(
+        "SELECT id, email, display_name, avatar_object_id, permissions, \
+                token_version, created_at, updated_at \
+         FROM users WHERE id = $1",
     )
+    .bind(id)
     .fetch_optional(pool)
     .await?;
     Ok(row.map(Account::from))
