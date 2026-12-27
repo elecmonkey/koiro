@@ -6,7 +6,7 @@
     "dev": "rs dev",
     "build": "pnpm --filter @koiro/installer build && rs build",
     "preview": "rs preview",
-    "test": "rs test"
+    "test": "rs test run"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

@@ -187,43 +187,21 @@ importers:
     devDependencies:
       rstack:
         specifier: ^0.10.2
-        version: 0.10.2(happy-dom@20.14.5)(typescript@7.0.2)
+        version: 0.10.2(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/cli:
+  apps/cli:
     devDependencies:
       '@koiro/shared':
         specifier: workspace:*
-        version: link:../shared
+        version: link:../../packages/shared
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
 
-  packages/e2e:
-    devDependencies:
-      '@midscene/web':
-        specifier: ^1.20.1
-        version: 1.20.1(@playwright/test@1.66.0)(@types/node@26.6.12)(debug@4.4.3(supports-color@7.2.0))(playwright@1.66.0)(supports-color@7.2.0)
-      '@playwright/test':
-        specifier: ^1.66.0
-        version: 1.66.0
-
-  packages/installer:
-    devDependencies:
-      '@clack/prompts':
-        specifier: ^1.9.0
-        version: 1.9.0
-      '@types/node':
-        specifier: ^26.6.12
-        version: 26.6.12
-
-  packages/shared: {}
-
-  server: {}
-
-  web:
+  apps/web:
     dependencies:
       '@emotion/react':
         specifier: ^11.14.0
@@ -251,7 +229,7 @@ importers:
         version: 5.3.2
       '@koiro/shared':
         specifier: workspace:*
-        version: link:../packages/shared
+        version: link:../../packages/shared
       '@mui/icons-material':
         specifier: ^9.6.0
         version: 9.6.0(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1)(supports-color@7.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1)(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.1)(supports-color@7.2.0))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
@@ -283,6 +261,28 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
+
+  packages/e2e:
+    devDependencies:
+      '@midscene/web':
+        specifier: ^1.20.1
+        version: 1.20.1(@playwright/test@1.66.0)(@types/node@26.6.12)(debug@4.4.3(supports-color@7.2.0))(playwright@1.66.0)(supports-color@7.2.0)
+      '@playwright/test':
+        specifier: ^1.66.0
+        version: 1.66.0
+
+  packages/installer:
+    devDependencies:
+      '@clack/prompts':
+        specifier: ^1.9.0
+        version: 1.9.0
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+
+  packages/shared: {}
+
+  server: {}
 
 packages:
 
@@ -1155,9 +1155,6 @@ packages:
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
-  '@types/node@26.6.4':
-    resolution: {integrity: sha512-ldVPDCzj7fsaGZrLB0NuHuTvJcsNasysBAqMolr/cgxrLd1xbqxIr3XJiPnHHJUCxj5sNF1vnRj9aWnrVh5Jcg==}
-
   '@types/parse-json@4.0.2':
     resolution: {integrity: sha512-dISoDXWWQwUquiKsyZ4Ng+HX2KsPL7LyHKHQwgGFEA3IaKac4Obd+h2a/a6waisAoepJlBcx9paWqjA8/HVjCw==}
 
@@ -1179,9 +1176,6 @@ packages:
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
-
-  '@types/whatwg-mimetype@3.0.2':
-    resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
 
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
@@ -1412,10 +1406,6 @@ packages:
   buffer-crc32@0.2.13:
     resolution: {integrity: sha512-VO9Ht/+p3SN7SKWqcrgEzjGbRSJYTx+Q1pTQC0wrWqHx0vpJraQ6GtHx8tvcg1rlK1byhU5gccxgOgj7B0TDkQ==}
 
-  buffer-image-size@0.6.4:
-    resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
-    engines: {node: '>=4.0'}
-
   bundle-name@4.1.1:
     resolution: {integrity: sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA==}
     engines: {node: '>=18'}
@@ -1611,10 +1601,6 @@ packages:
     resolution: {integrity: sha512-z34mGpLoY/82ZbkX1LqGMIaf3wjVMPL6gVC681QDqnmzJ26synI8qAE32P+a7UazmpJZ8UGrFIeAavgRfXzYrg==}
     engines: {node: '>=10.2.0'}
 
-  entities@7.0.1:
-    resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
-    engines: {node: '>=0.12'}
-
   error-ex@1.3.4:
     resolution: {integrity: sha512-sqQamAnR14VgCr1A618A3sGrygcpK+HEbenA/HiEAkkUwcZIIB/tgWqHFxWgOyDh4nB4JCRimh79dR5Ywc9MDQ==}
 
@@ -1747,10 +1733,6 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
-
-  happy-dom@20.14.5:
-    resolution: {integrity: sha512-x/RzkpWO40bTjIoT30iQtt64FLLmH/iRcUCN2X//bLx7H3ifkdfPXyqsro/OYtqzIAhiLMMA7mmiOR9C3NOKjQ==}
-    engines: {node: '>=20.0.0'}
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -2433,10 +2415,6 @@ packages:
     engines: {node: '>=12'}
     deprecated: Use @exodus/bytes instead for a more spec-conformant and faster implementation
 
-  whatwg-mimetype@3.0.0:
-    resolution: {integrity: sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==}
-    engines: {node: '>=12'}
-
   wrap-ansi@7.0.0:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
@@ -2446,18 +2424,6 @@ packages:
 
   ws@8.21.3:
     resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3190,13 +3156,11 @@ snapshots:
   '@rstackjs/cli-win32-x64-msvc@0.10.2':
     optional: true
 
-  '@rstest/core@1.0.0-rc.0(happy-dom@20.14.5)':
+  '@rstest/core@1.0.0-rc.0':
     dependencies:
       '@rsbuild/core': 2.3.10
       '@types/chai': 5.2.3
       cjs-module-lexer: 2.3.0
-    optionalDependencies:
-      happy-dom: 20.14.5
     transitivePeerDependencies:
       - '@module-federation/runtime-tools'
       - core-js
@@ -3295,7 +3259,7 @@ snapshots:
 
   '@types/cors@2.8.19':
     dependencies:
-      '@types/node': 26.6.4
+      '@types/node': 26.6.12
 
   '@types/debug@4.1.13':
     dependencies:
@@ -3310,10 +3274,6 @@ snapshots:
   '@types/ms@2.1.0': {}
 
   '@types/node@26.6.12':
-    dependencies:
-      undici-types: 8.9.0
-
-  '@types/node@26.6.4':
     dependencies:
       undici-types: 8.9.0
 
@@ -3335,16 +3295,13 @@ snapshots:
 
   '@types/unist@3.0.3': {}
 
-  '@types/whatwg-mimetype@3.0.2':
-    optional: true
-
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 26.6.4
+      '@types/node': 26.6.12
 
   '@types/yauzl@2.10.3':
     dependencies:
-      '@types/node': 26.6.4
+      '@types/node': 26.6.12
     optional: true
 
   '@typescript/typescript-aix-ppc64@7.0.2':
@@ -3500,11 +3457,6 @@ snapshots:
       - supports-color
 
   buffer-crc32@0.2.13: {}
-
-  buffer-image-size@0.6.4:
-    dependencies:
-      '@types/node': 26.6.4
-    optional: true
 
   bundle-name@4.1.1:
     dependencies:
@@ -3679,7 +3631,7 @@ snapshots:
   engine.io@6.6.11(supports-color@7.2.0):
     dependencies:
       '@types/cors': 2.8.19
-      '@types/node': 26.6.4
+      '@types/node': 26.6.12
       '@types/ws': 8.18.2
       accepts: 1.3.8
       cookie: 0.7.2
@@ -3691,9 +3643,6 @@ snapshots:
       - bufferutil
       - supports-color
       - utf-8-validate
-
-  entities@7.0.1:
-    optional: true
 
   error-ex@1.3.4:
     dependencies:
@@ -3861,20 +3810,6 @@ snapshots:
       - supports-color
 
   gopd@1.2.0: {}
-
-  happy-dom@20.14.5:
-    dependencies:
-      '@types/node': 26.6.4
-      '@types/whatwg-mimetype': 3.0.2
-      '@types/ws': 8.18.2
-      buffer-image-size: 0.6.4
-      entities: 7.0.1
-      whatwg-mimetype: 3.0.0
-      ws: 8.22.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-    optional: true
 
   has-flag@4.0.0: {}
 
@@ -4420,12 +4355,12 @@ snapshots:
     transitivePeerDependencies:
       - '@swc-next/parser-binding-wasm'
 
-  rstack@0.10.2(happy-dom@20.14.5)(typescript@7.0.2):
+  rstack@0.10.2(typescript@7.0.2):
     dependencies:
       '@rsbuild/core': 2.3.10
       '@rslib/core': 1.1.2(typescript@7.0.2)
       '@rslint/core': 0.11.0
-      '@rstest/core': 1.0.0-rc.0(happy-dom@20.14.5)
+      '@rstest/core': 1.0.0-rc.0
       '@swc-next/parser': 0.10.1
       prettier: 3.10.2
       tinypool: 2.2.0
@@ -4763,9 +4698,6 @@ snapshots:
     dependencies:
       iconv-lite: 0.6.3
 
-  whatwg-mimetype@3.0.0:
-    optional: true
-
   wrap-ansi@7.0.0:
     dependencies:
       ansi-styles: 4.3.0
@@ -4775,9 +4707,6 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.21.3: {}
-
-  ws@8.22.0:
-    optional: true
 
   ws@8.23.2: {}
 

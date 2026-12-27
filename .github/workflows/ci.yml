@@ -40,7 +40,7 @@ jobs:
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - 'rstack.config.ts'
-              - 'web/**'
+              - 'apps/**'
               - 'packages/**'
             workflow:
               - '.github/workflows/**'
@@ -282,7 +282,7 @@ jobs:
             -e "ssh -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes \
                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts \
                 -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8" \
-            web/dist/ \
+            apps/web/dist/ \
             "$KOIRO_USERNAME@$KOIRO_HOST:$KOIRO_WORKDIR/web/staging/"
 
       - name: Activate release

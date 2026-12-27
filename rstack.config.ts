@@ -25,7 +25,7 @@ define.lint(
       },
     },
     {
-      files: ['web/**/*.{ts,tsx}'],
+      files: ['apps/web/**/*.{ts,tsx}'],
       languageOptions: {
         globals: globals.browser,
       },

@@ -4,16 +4,17 @@ Koiro 是一个个人音乐库：后端用 Rust 管理歌曲、歌词、歌单�
 
 ## 仓库结构
 
-顶层只放两个独立部署的服务，其余都是被它们依赖或打包进去的子包，统一放在 `packages/` 下：
+顶层放后端服务，面向用户的客户端应用统一放在 `apps/` 下，被它们依赖或打包进去的内部子包放在 `packages/` 下：
 
 ```
-server/                Rust 后端（axum + sqlx + PostgreSQL + S3），部署为一个二进制服务
-web/                    前端 SPA（React + MUI，Rsbuild 构建），部署为静态站点
+server/                 Rust 后端（axum + sqlx + PostgreSQL + S3），部署为一个二进制服务
+
+apps/web/               前端 SPA（React + MUI，Rsbuild 构建），部署为静态站点
+apps/cli/               命令行工具 @koiro/cli，面向终端用户和 skill 脚本，直接分发给用户
 
 packages/shared/        前后端共享的 TypeScript 类型与工具（含生成代码）
-packages/cli/           命令行工具 @koiro/cli，面向终端用户和 skill 脚本，直接分发给用户
 packages/skill/         Claude Code 的 Agent Skill：koiro-agent，脚本化操作用户自己的数据，直接分发给用户
-packages/installer/     把 packages/skill 连同 packages/cli 的构建产物打包成 .tgz，供 web 端下载安装；本身不单独分发
+packages/installer/     把 packages/skill 连同 apps/cli 的构建产物打包成 .tgz，供 web 端下载安装；本身不单独分发
 packages/e2e/           Midscene + Playwright 的端到端用例，走真实浏览器/后端/数据库，只手动本地跑，不进 CI
 ```
 
@@ -21,9 +22,9 @@ packages/e2e/           Midscene + Playwright 的端到端用例，走真实浏�
 
 ## 接口契约：唯一来源在 Rust 端
 
-`server/src/api/` 下的类型是前后端交换数据的唯一定义来源。`cargo test` 运行时 ts-rs 会把这些类型导出成 `packages/shared/src/generated/api.ts`，`web/` 和 `packages/cli/` 都从 `@koiro/shared` 引用这些类型，不另行手写或用 zod 之类的库做运行时校验。
+`server/src/api/` 下的类型是前后端交换数据的唯一定义来源。`cargo test` 运行时 ts-rs 会把这些类型导出成 `packages/shared/src/generated/api.ts`，`apps/web/` 和 `apps/cli/` 都从 `@koiro/shared` 引用这些类型，不另行手写或用 zod 之类的库做运行时校验。
 
-改动接口字段的流程固定是：改 `server/src/api/` 里的类型 → `cargo test` 重新生成 → 下游（`web/src/api/`、`packages/cli/`）跟着改。不要手改 `packages/shared/src/generated/api.ts`，它是生成产物。
+改动接口字段的流程固定是：改 `server/src/api/` 里的类型 → `cargo test` 重新生成 → 下游（`apps/web/src/api/`、`apps/cli/`）跟着改。不要手改 `packages/shared/src/generated/api.ts`，它是生成产物。
 
 ## 后端（server/）
 
@@ -59,7 +60,7 @@ koiro-server storage backfill         # 补齐对象缓存头
 koiro-server storage orphans          # 列出无引用的对象
 ```
 
-## 前端（web/）
+## 前端（apps/web/）
 
 分层固定为单向依赖，写新代码前先确认该放哪一层，禁止跨层（比如组件里直接 `fetch` 或导入 `api/`）：
 
@@ -76,12 +77,12 @@ http/  →  api/  →  query/  →  stores/ / pages/ / components/
 
 命名约定：文件名统一 kebab-case；`components/` 下用具名导出（`export function Xxx`）；`pages/` 下保留 `export default`（React Router `lazy()` 要求）。
 
-校验：根目录跑 `pnpm exec rs check --type-check`（lint+格式+类型检查都在这一条，必须在仓库根目录跑，`web/` 目录下没有完整的 lint 配置）。
+校验：根目录跑 `pnpm exec rs check --type-check`（lint+格式+类型检查都在这一条，必须在仓库根目录跑，`apps/web/` 目录下没有完整的 lint 配置）。
 
-## packages/ 下的子包
+## apps/cli/ 与 packages/ 下的子包
 
-- `packages/cli/` 是给终端用户和 `packages/skill/koiro-agent` 脚本用的命令行客户端，直接用 `@koiro/shared` 的类型和 HTTP 调后端，不经过 `web/` 的任何一层。构建产物（`koiro.mjs`）直接输出到 `packages/skill/koiro-agent/scripts/`，随 skill 一起分发。
-- `packages/skill/` 是 Agent Skill 本体（`SKILL.md` + 上面提到的 CLI 脚本），`packages/installer/` 把它打包成 `.tgz`，`web/` 构建时再把这个 `.tgz` 拷进站点供下载安装。改 `packages/cli/` 或 `packages/skill/` 后要记得跑一遍 `packages/installer` 的 build 才能让下载包更新。
+- `apps/cli/` 是给终端用户和 `packages/skill/koiro-agent` 脚本用的命令行客户端，直接用 `@koiro/shared` 的类型和 HTTP 调后端，不经过 `apps/web/` 的任何一层。构建产物（`koiro.mjs`）直接输出到 `packages/skill/koiro-agent/scripts/`，随 skill 一起分发。
+- `packages/skill/` 是 Agent Skill 本体（`SKILL.md` + 上面提到的 CLI 脚本），`packages/installer/` 把它打包成 `.tgz`，`apps/web/` 构建时再把这个 `.tgz` 拷进站点供下载安装。改 `apps/cli/` 或 `packages/skill/` 后要记得跑一遍 `packages/installer` 的 build 才能让下载包更新。
 - `packages/shared/` 除了生成的接口类型，还有歌词解析（`lyrics.ts`）、语言列表（`languages.ts`）、权限位掩码（`permissions.ts`）等前后端通用逻辑；这些是手写的，和 `generated/` 区分开。
 - `packages/e2e/` 是 Midscene + Playwright 的端到端用例，走真实浏览器点完整的用户路径（登录、上传、建歌单等），断言用自然语言描述 UI 状态，而不查 DOM 选择器。需要手动起一套独立的 Postgres + LocalStack（S3 模拟，见该目录的 `docker-compose.yml` 和 `README.md`），不进 CI，只在怀疑某次改动影响了真实用户操作时手动跑。
 
@@ -120,7 +121,7 @@ http/  →  api/  →  query/  →  stores/ / pages/ / components/
 
 ```bash
 pnpm install && pnpm dev          # 前端 3720（/api 代理到后端 3721），后端另起
-pnpm --filter @koiro/web build    # 前端 → web/dist
+pnpm --filter @koiro/web build    # 前端 → apps/web/dist
 cargo build --release -p koiro-server   # 后端 → target/release/koiro-server
 pnpm exec rs check --type-check   # 前端 lint + 格式 + 类型检查（根目录执行）
 pnpm --filter @koiro/server check # 后端 clippy + fmt 检查

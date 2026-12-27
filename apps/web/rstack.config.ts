@@ -14,7 +14,7 @@ define.app(async ({ command }) => {
               {
                 from: resolve(
                   import.meta.dirname,
-                  '../packages/installer/dist/koiro-installer.tgz',
+                  '../../packages/installer/dist/koiro-installer.tgz',
                 ),
                 to: 'downloads/koiro-installer.tgz',
               },
@@ -42,5 +42,6 @@ define.app(async ({ command }) => {
 });
 
 define.test({
+  testEnvironment: 'node',
   include: ['tests/**/*.test.ts'],
 });

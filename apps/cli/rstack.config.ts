@@ -6,7 +6,7 @@ define.lib({
   output: {
     cleanDistPath: false,
     distPath: {
-      root: '../skill/koiro-agent/scripts',
+      root: '../../packages/skill/koiro-agent/scripts',
     },
     filename: {
       js: '[name].mjs',
