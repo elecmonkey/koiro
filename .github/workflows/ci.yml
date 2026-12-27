@@ -255,14 +255,17 @@ jobs:
 
       # 前端用相对路径 /api 请求后端，产物与域名无关；Agent Skill 的站点地址在安装时由命令传入
       # 同步构建 Android OTA 资源包到 /android-ota/，随同一份 rsync 原子发布
+      # static/font 与 web 端完全一致，不重复跨网传输，激活前在服务器本地硬链接过去
       - name: Build web
         env:
           PUBLIC_SITE_NAME: ${{ vars.KOIRO_SITE_NAME }}
         run: |
           pnpm --filter @koiro/web build
           pnpm --filter @koiro/web build:android
+          diff -rq apps/web/dist/static/font apps/web/dist-android/static/font
           rm -rf apps/web/dist/android-ota
           cp -R apps/web/dist-android apps/web/dist/android-ota
+          rm -rf apps/web/dist/android-ota/static/font
 
       - name: Configure SSH
         env:
@@ -279,11 +282,15 @@ jobs:
           printf '%s\n' "$KOIRO_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
           chmod 600 "$RUNNER_TEMP/ssh/key" "$RUNNER_TEMP/ssh/known_hosts"
 
+      # --checksum 按内容跳过未变更文件（CI 每次构建 mtime 都会变，--times 无法跳过几百个未变字体）；
+      # --exclude='android-ota/static/font' 避免重复上传 23 MB 字体，激活前在服务器本地硬链接过去；
       # --delete 让上一次构建里已经不存在的产物不会在暂存目录里堆积。
       - name: Upload site to staging
         run: |
           set -euo pipefail
-          rsync --recursive --times --delete --compress --stats \
+          rsync --recursive --checksum --delete --compress --stats \
+            --skip-compress=woff2/png/jpg/webp/tgz/gz \
+            --exclude='android-ota/static/font' \
             --partial --partial-dir=.rsync-partial \
             -e "ssh -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes \
                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts \
@@ -297,7 +304,8 @@ jobs:
           ssh -i "$RUNNER_TEMP/ssh/key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
             -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
-            "$KOIRO_USERNAME@$KOIRO_HOST" "$KOIRO_WORKDIR/deploy.sh web $GITHUB_SHA"
+            "$KOIRO_USERNAME@$KOIRO_HOST" \
+            "rm -rf '$KOIRO_WORKDIR/web/staging/android-ota/static/font' && mkdir -p '$KOIRO_WORKDIR/web/staging/android-ota/static' && cp -al '$KOIRO_WORKDIR/web/staging/static/font' '$KOIRO_WORKDIR/web/staging/android-ota/static/font' && '$KOIRO_WORKDIR/deploy.sh' web '$GITHUB_SHA'"
 
   ci:
     name: CI
