@@ -16,6 +16,7 @@
     "apk": "pnpm --filter @koiro/web build:android && pnpm --filter @koiro/android build",
     "test": "pnpm -r test",
     "check": "rs check --type-check && pnpm --filter @koiro/server check",
+    "check:web": "rs check --type-check",
     "lint": "rs lint",
     "format": "rs fmt",
     "staged": "rs staged"

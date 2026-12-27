@@ -60,8 +60,8 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Enable Corepack
-        run: corepack enable
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
 
       - name: Get pnpm store path
         id: pnpm-store
@@ -78,9 +78,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # 根目录的 pnpm check 还会跑 cargo，这里只检查前端
+      # 根目录的 node --run check 还会跑 cargo，这里只检查前端
       - name: Check
-        run: pnpm exec rs check --type-check
+        run: node --run check:web
 
       - name: Test
         run: pnpm --filter @koiro/web --filter @koiro/cli --filter @koiro/installer test
@@ -235,8 +235,8 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Enable Corepack
-        run: corepack enable
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
 
       - name: Get pnpm store path
         id: pnpm-store
@@ -314,7 +314,7 @@ jobs:
       - changes
       - web
       - server
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     steps:
       - name: Check results
         run: |
