@@ -1,20 +1,95 @@
 import { useState } from 'react';
 import {
   Box,
-  Chip,
+  ButtonBase,
   Container,
   InputAdornment,
   Stack,
   TextField,
+  Typography,
 } from '@mui/material';
 import PeopleOutlineRoundedIcon from '@mui/icons-material/PeopleOutlineRounded';
 import SearchIcon from '@mui/icons-material/Search';
 import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
 import { Link, useNavigate } from 'react-router';
+import { useLanguages, useStaff } from '@/query';
+import { useIsDesktop } from '@/utils/use-is-desktop';
+
+function MobileExploreLinks() {
+  const { data: staff } = useStaff();
+  const { data: languages } = useLanguages();
+
+  const itemSx = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 0.65,
+    px: 1.25,
+    py: 0.5,
+    borderRadius: 1.5,
+    color: 'text.secondary',
+    transition: 'color 150ms ease',
+    '&:hover, &:active': { color: 'primary.main' },
+  } as const;
+
+  return (
+    <Stack
+      direction="row"
+      spacing={0.5}
+      sx={{ alignItems: 'center', justifyContent: 'center', pt: 0.25 }}
+    >
+      <ButtonBase component={Link} to="/staff" sx={itemSx}>
+        <PeopleOutlineRoundedIcon sx={{ fontSize: 16, opacity: 0.85 }} />
+        <Typography variant="body2" sx={{ fontWeight: 500, color: 'inherit' }}>
+          Staff 云
+        </Typography>
+        {staff && staff.length > 0 && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.disabled',
+              fontVariantNumeric: 'tabular-nums',
+              lineHeight: 1,
+            }}
+          >
+            {staff.length}
+          </Typography>
+        )}
+      </ButtonBase>
+
+      <Typography
+        aria-hidden="true"
+        variant="caption"
+        sx={{ color: 'divider', userSelect: 'none', px: 0.25 }}
+      >
+        /
+      </Typography>
+
+      <ButtonBase component={Link} to="/languages" sx={itemSx}>
+        <TranslateRoundedIcon sx={{ fontSize: 16, opacity: 0.85 }} />
+        <Typography variant="body2" sx={{ fontWeight: 500, color: 'inherit' }}>
+          语种云
+        </Typography>
+        {languages && languages.length > 0 && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.disabled',
+              fontVariantNumeric: 'tabular-nums',
+              lineHeight: 1,
+            }}
+          >
+            {languages.length}
+          </Typography>
+        )}
+      </ButtonBase>
+    </Stack>
+  );
+}
 
 /** 首页顶部：站名「声の色」与搜索框 */
 export function HomeHero() {
   const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
   const [inputValue, setInputValue] = useState('');
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -143,33 +218,7 @@ export function HomeHero() {
         />
 
         {/* 移动端快捷探索入口（桌面端由顶部导航直达） */}
-        <Stack
-          direction="row"
-          spacing={1.25}
-          sx={{
-            display: { xs: 'flex', md: 'none' },
-            justifyContent: 'center',
-          }}
-        >
-          <Chip
-            component={Link}
-            to="/staff"
-            clickable
-            variant="outlined"
-            icon={<PeopleOutlineRoundedIcon sx={{ fontSize: 18 }} />}
-            label="Staff 云"
-            sx={{ bgcolor: 'background.paper', px: 0.5 }}
-          />
-          <Chip
-            component={Link}
-            to="/languages"
-            clickable
-            variant="outlined"
-            icon={<TranslateRoundedIcon sx={{ fontSize: 18 }} />}
-            label="语种云"
-            sx={{ bgcolor: 'background.paper', px: 0.5 }}
-          />
-        </Stack>
+        {!isDesktop && <MobileExploreLinks />}
       </Stack>
     </Container>
   );
