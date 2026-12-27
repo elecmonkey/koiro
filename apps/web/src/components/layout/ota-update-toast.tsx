@@ -4,7 +4,9 @@ import { useLocation } from 'react-router';
 import { usePlayer } from '@/stores/player';
 import {
   applyNativeUpdate,
+  clearJustUpdatedFlag,
   getNativeUpdateState,
+  hasJustUpdatedFlag,
   markNativeBundleHealthy,
   subscribeNativeUpdateState,
   type NativeUpdateState,
@@ -18,13 +20,19 @@ import {
 /**
  * Android 壳专用 OTA 更新通知条：
  * - 启动挂载即向原生层报平安（解除 5 秒自动回滚看门狗）
- * - 后台差量下载并校验完成后弹出克制 Toast，点「立即更新」瞬切新版
+ * - 后台差量下载并校验完成后弹出克制 Toast，点「更新」瞬切新版
+ * - 手动点「更新」重载完成后，弹出短暂「已更新」确认提示
  */
 export function OtaUpdateToast() {
   const { pathname } = useLocation();
   const { track } = usePlayer();
   const [toastState, setToastState] = useState<NativeUpdateState | null>(null);
   const [dismissedVersion, setDismissedVersion] = useState<string>('');
+  const [justUpdated, setJustUpdated] = useState(hasJustUpdatedFlag);
+
+  useEffect(() => {
+    if (justUpdated) clearJustUpdatedFlag();
+  }, [justUpdated]);
 
   useEffect(() => {
     markNativeBundleHealthy();
@@ -50,7 +58,7 @@ export function OtaUpdateToast() {
         ? `apk-${String(toastState.shellVersion)}`
         : '';
 
-  const open =
+  const updateOpen =
     toastState !== null && versionKey !== '' && dismissedVersion !== versionKey;
 
   const bottomOffset =
@@ -58,9 +66,28 @@ export function OtaUpdateToast() {
     (track ? MINI_PLAYER_HEIGHT : 0) +
     12;
 
+  const snackbarSx = {
+    bottom: {
+      xs: `calc(${String(bottomOffset)}px + env(safe-area-inset-bottom))`,
+      md: 24,
+    },
+  };
+
+  if (justUpdated) {
+    return (
+      <Snackbar
+        open
+        autoHideDuration={2200}
+        onClose={() => setJustUpdated(false)}
+        message="已更新"
+        sx={snackbarSx}
+      />
+    );
+  }
+
   return (
     <Snackbar
-      open={open}
+      open={updateOpen}
       autoHideDuration={8000}
       onClose={() => setDismissedVersion(versionKey)}
       message={toastState?.status === 'requiresApk' ? '请更新 APK' : '有新版本'}
@@ -76,12 +103,7 @@ export function OtaUpdateToast() {
           </Button>
         ) : undefined
       }
-      sx={{
-        bottom: {
-          xs: `calc(${String(bottomOffset)}px + env(safe-area-inset-bottom))`,
-          md: 24,
-        },
-      }}
+      sx={snackbarSx}
     />
   );
 }

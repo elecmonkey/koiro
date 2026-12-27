@@ -206,8 +206,33 @@ export function checkNativeUpdate(): Promise<NativeUpdateState | null> {
   );
 }
 
+const JUST_UPDATED_KEY = 'koiro-ota-just-updated';
+
+export function hasJustUpdatedFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(JUST_UPDATED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearJustUpdatedFlag() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(JUST_UPDATED_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export function applyNativeUpdate() {
   if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(JUST_UPDATED_KEY, '1');
+  } catch {
+    // ignore
+  }
   try {
     window.KoiroShell?.applyUpdate?.();
   } catch {
