@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   CardActionArea,
-  Chip,
   Container,
   Divider,
   List,
@@ -25,7 +24,7 @@ import MusicNoteOutlinedIcon from '@mui/icons-material/MusicNoteOutlined';
 import QueueMusicOutlinedIcon from '@mui/icons-material/QueueMusicOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import SystemUpdateAltRoundedIcon from '@mui/icons-material/SystemUpdateAltRounded';
-import { hasPermission, PERMISSIONS } from '@koiro/shared';
+import { hasPermission } from '@koiro/shared';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { getPersistedDataStats, useCurrentUser, useLogout } from '@/query';
 import {
@@ -183,22 +182,6 @@ export default function MePage() {
                     >
                       {user.email}
                     </Typography>
-                    <Stack
-                      direction="row"
-                      spacing={0.5}
-                      useFlexGap
-                      sx={{ flexWrap: 'wrap', mt: 0.75 }}
-                    >
-                      {user.permissions.map((permission) => (
-                        <Chip
-                          key={permission}
-                          label={PERMISSIONS[permission]}
-                          size="small"
-                          variant="outlined"
-                          sx={{ height: 20, fontSize: 11 }}
-                        />
-                      ))}
-                    </Stack>
                   </Box>
                   <ChevronRightRoundedIcon sx={{ color: 'text.secondary' }} />
                 </Stack>

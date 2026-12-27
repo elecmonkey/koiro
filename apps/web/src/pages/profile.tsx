@@ -1,7 +1,9 @@
+import { PERMISSIONS } from '@koiro/shared';
 import {
   Box,
   Card,
   CardContent,
+  Chip,
   Container,
   Divider,
   Stack,
@@ -50,6 +52,30 @@ export default function ProfilePage() {
                     </Box>
                     <Divider />
                     <DisplayNameField key={user.displayName} user={user} />
+                    <Divider />
+                    <Box>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        权限
+                      </Typography>
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        useFlexGap
+                        sx={{ flexWrap: 'wrap', mt: 0.75 }}
+                      >
+                        {user.permissions.map((permission) => (
+                          <Chip
+                            key={permission}
+                            label={PERMISSIONS[permission]}
+                            size="small"
+                            variant="outlined"
+                          />
+                        ))}
+                      </Stack>
+                    </Box>
                     <Divider />
                     <Box>
                       <Typography
