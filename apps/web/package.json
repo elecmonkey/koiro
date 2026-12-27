@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "rs dev",
     "build": "pnpm --filter @koiro/installer build && rs build",
+    "build:android": "KOIRO_ANDROID_BUILD=1 rs build",
     "preview": "rs preview",
     "subset-fonts": "node scripts/subset-fonts.ts",
     "test": "rs test run"

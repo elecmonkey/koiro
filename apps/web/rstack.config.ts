@@ -16,22 +16,34 @@ const pluginFontsourceWoff2Only: RsbuildPlugin = {
 
 define.app(async ({ command }) => {
   const { pluginReact } = await import('@rsbuild/plugin-react');
+  const isAndroidBuild = process.env.KOIRO_ANDROID_BUILD === '1';
+
   return {
     plugins: [pluginReact({ reactCompiler: true }), pluginFontsourceWoff2Only],
-    // 构建时附带 Agent Skill 安装包，个人中心里的安装命令从本站下载它
+    source: {
+      define: {
+        // 线上 Web 构建折叠为 false，彻底裁掉 Android 壳专用的缓存管理页与 JS Bridge
+        __ANDROID_SHELL__: JSON.stringify(isAndroidBuild),
+      },
+    },
     ...(command === 'build'
       ? {
-          output: {
-            copy: [
-              {
-                from: resolve(
-                  import.meta.dirname,
-                  '../../packages/installer/dist/koiro-installer.tgz',
-                ),
-                to: 'downloads/koiro-installer.tgz',
+          output: isAndroidBuild
+            ? {
+                distPath: { root: 'dist-android' },
+              }
+            : {
+                // 线上 Web 构建附带 Agent Skill 安装包，个人中心里的安装命令从本站下载它
+                copy: [
+                  {
+                    from: resolve(
+                      import.meta.dirname,
+                      '../../packages/installer/dist/koiro-installer.tgz',
+                    ),
+                    to: 'downloads/koiro-installer.tgz',
+                  },
+                ],
               },
-            ],
-          },
         }
       : {}),
     html: {

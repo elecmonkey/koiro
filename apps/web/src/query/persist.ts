@@ -132,6 +132,55 @@ export function clearPersistedCache(): Promise<void> {
   });
 }
 
+/** 仅清空离线浏览数据，保留 session（用于缓存管理页手动清理而不退出登录） */
+export function clearPersistedDataKeepSession(): Promise<void> {
+  return enqueueWrite(async () => {
+    const entries = await readAllEntries();
+    const db = await openDb();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const entry of entries) {
+          if (entry.queryKey[0] !== 'session') {
+            store.delete(entry.queryHash);
+          }
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  });
+}
+
+/** 统计当前 IndexedDB 持久化条数与估算字节数（不包含 session） */
+export async function getPersistedDataStats(): Promise<{
+  count: number;
+  bytes: number;
+}> {
+  const entries = await readAllEntries();
+  let count = 0;
+  let bytes = 0;
+  const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  for (const entry of entries) {
+    if (entry.queryKey[0] === 'session') continue;
+    count += 1;
+    try {
+      const serialized = JSON.stringify(entry.data);
+      bytes += encoder
+        ? encoder.encode(serialized).byteLength
+        : serialized.length * 2;
+    } catch {
+      // ignore
+    }
+  }
+  return { count, bytes };
+}
+
 /** 启动时从 IndexedDB 预热缓存到 QueryClient；超过 7 天的条目跳过并顺手清理 */
 export async function hydrateQueryCache(client: QueryClient): Promise<void> {
   const load = async () => {

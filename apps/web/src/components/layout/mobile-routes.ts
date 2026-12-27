@@ -36,6 +36,7 @@ export function getActiveTab(pathname: string): BottomTabKey | null {
     path === '/profile' ||
     path === '/admin' ||
     path === '/about' ||
+    path === '/cache' ||
     path.startsWith('/mine')
   ) {
     return 'me';
@@ -193,6 +194,14 @@ export function getMobileRouteMeta(rawPathname: string): MobileRouteMeta {
       backFallback: '/me',
     };
   }
+  if (pathname === '/cache') {
+    return {
+      isPrimaryTab: false,
+      title: '缓存管理',
+      showSearch: false,
+      backFallback: '/me',
+    };
+  }
   if (pathname === '/upload') {
     return {
       isPrimaryTab: false,
@@ -246,6 +255,7 @@ export function getRefreshQueryKeys(
     pathname === '/' ||
     pathname === '/me' ||
     pathname === '/about' ||
+    pathname === '/cache' ||
     pathname === '/upload' ||
     pathname === '/editor' ||
     pathname === '/login' ||

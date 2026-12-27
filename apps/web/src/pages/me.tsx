@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   Box,
@@ -22,9 +22,11 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import MusicNoteOutlinedIcon from '@mui/icons-material/MusicNoteOutlined';
 import QueueMusicOutlinedIcon from '@mui/icons-material/QueueMusicOutlined';
+import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { hasPermission, PERMISSIONS } from '@koiro/shared';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { useCurrentUser, useLogout } from '@/query';
+import { getPersistedDataStats, useCurrentUser, useLogout } from '@/query';
+import { formatBytes, getNativeCacheOverview } from '@/utils/native-shell';
 import { pageTitle } from '@/utils/page-title';
 import { useIsDesktop } from '@/utils/use-is-desktop';
 
@@ -40,6 +42,27 @@ export default function MePage() {
   const user = useCurrentUser();
   const logout = useLogout();
   const navigate = useNavigate();
+  const [cacheSummary, setCacheSummary] = useState<string>('');
+
+  useEffect(() => {
+    if (typeof __ANDROID_SHELL__ === 'undefined' || !__ANDROID_SHELL__) return;
+    let active = true;
+    void (async () => {
+      const [overview, dbStats] = await Promise.all([
+        getNativeCacheOverview(),
+        getPersistedDataStats(),
+      ]);
+      if (!active) return;
+      const total =
+        (overview?.audioBytes ?? 0) +
+        (overview?.imageBytes ?? 0) +
+        dbStats.bytes;
+      setCacheSummary(formatBytes(total));
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 桌面端账号菜单在顶栏右上角，直接进入个人中心
   if (isDesktop) {
@@ -183,9 +206,38 @@ export default function MePage() {
             </Card>
           )}
 
-          {/* 关于应用 */}
+          {/* 缓存管理（仅 Android 壳打包时包含）与关于应用 */}
           <Card variant="outlined">
             <List disablePadding>
+              {typeof __ANDROID_SHELL__ !== 'undefined' &&
+                __ANDROID_SHELL__ && (
+                  <>
+                    <ListItemButton
+                      component={Link}
+                      to="/cache"
+                      sx={{ py: 1.5 }}
+                    >
+                      <ListItemIcon
+                        sx={{ minWidth: 40, color: 'primary.main' }}
+                      >
+                        <StorageOutlinedIcon />
+                      </ListItemIcon>
+                      <ListItemText primary="缓存管理" />
+                      {cacheSummary && (
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'text.secondary', mr: 0.5 }}
+                        >
+                          {cacheSummary}
+                        </Typography>
+                      )}
+                      <ChevronRightRoundedIcon
+                        sx={{ color: 'text.secondary', fontSize: 20 }}
+                      />
+                    </ListItemButton>
+                    <Divider component="li" />
+                  </>
+                )}
               <ListItemButton component={Link} to="/about" sx={{ py: 1.5 }}>
                 <ListItemIcon sx={{ minWidth: 40, color: 'text.secondary' }}>
                   <InfoOutlinedIcon />

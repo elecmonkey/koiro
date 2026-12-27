@@ -4,6 +4,8 @@ export { queryKeys } from './keys';
 export {
   attachQueryPersistence,
   clearPersistedCache,
+  clearPersistedDataKeepSession,
+  getPersistedDataStats,
   hydrateQueryCache,
 } from './persist';
 export * from './playlists';

@@ -19,6 +19,7 @@ import { Snackbar } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { audioUrl, fetchSong } from '@/api';
 import { queryKeys } from '@/query';
+import { recordNativeTrackMeta } from '@/utils/native-shell';
 
 /** 正在播放的一个音频版本 */
 export interface Track {
@@ -145,6 +146,10 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
         duration: 0,
         isMinimized: false,
       }));
+
+      if (typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__) {
+        recordNativeTrackMeta(track);
+      }
 
       if (lyrics === undefined && track.lyricsId) {
         void loadLyrics(track);

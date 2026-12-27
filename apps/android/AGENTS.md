@@ -4,10 +4,12 @@ Thin Kotlin WebView shell (zero AndroidX dependencies, `minSdk = 34`, `compileSd
 
 ## Architecture & Routing
 
-- **Packaged frontend**: `PackWebDist` in `app/build.gradle.kts` copies `apps/web/dist` into `assets/dist`, excluding `downloads/` (desktop CLI installer).
+- **Packaged frontend**: `pnpm --filter @koiro/web build:android` builds the frontend with `KOIRO_ANDROID_BUILD=1` (`__ANDROID_SHELL__ = true`) into `apps/web/dist-android` (skipping the desktop CLI installer copy). `PackWebDist` in `app/build.gradle.kts` syncs `apps/web/dist-android` into `assets/dist`. Regular web builds (`apps/web/dist`) compile with `__ANDROID_SHELL__ = false`, tree-shaking out the Android cache manager and native bridge completely.
 - **Same-origin interception**: `WebDist` serves `assets/dist` under `https://koiro.elecmonkey.com/` so session cookies and backend `Origin` checks match a regular browser. Content-hashed files under `static/` are served with `Cache-Control: public, max-age=31536000, immutable`; `index.html` stays `no-cache`.
-- **Immutable image disk cache**: `ImageCache` intercepts public immutable image requests (`/img/<uuid>.<ext>`) and caches them in `cacheDir/img-cache/` (150 MB LRU, trimmed to 120 MB) so previously viewed covers and avatars load instantaneously even offline.
-- **Network pass-through**: `/api/*` and signed audio URLs bypass local caches and hit the network directly.
+- **Audio disk cache (`AudioCache.kt`)**: Intercepts `GET /api/audio/{versionId}` (excluding `/download`). Cache hits stream directly from `cacheDir/audio-cache/` with full HTTP `206 Partial Content` Range support and trigger a throttled background redirect check to refresh replaced sources; cache misses pass through for instant WebView streaming while downloading the full track in the background. 20 GB LRU cap (trimmed to 18 GB).
+- **Immutable image disk cache (`ImageCache.kt`)**: Intercepts public immutable image requests (`/img/<uuid>.<ext>`) and caches them in `cacheDir/img-cache/` (1 GB LRU, trimmed to 850 MB).
+- **Native JS bridge (`window.KoiroShell`)**: Exposes async disk-cache inspection, per-track audio deletion, metadata recording (`recordTrackMeta`), and full cache clearing on logout/401.
+- **Network pass-through**: Other `/api/*` requests and `/api/audio/{id}/download` hit the network directly.
 - **SPA fallback**: `WebDist` tries opening the exact asset path first, returns `404` for missing files under `static/`, and falls back to `index.html` for all other routes (so routes containing dots such as `/staff/V.K克` still resolve).
 
 ## WebView & Platform Behaviors (`MainActivity.kt`)

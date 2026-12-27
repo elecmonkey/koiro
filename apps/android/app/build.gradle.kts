@@ -47,7 +47,7 @@ android {
     }
 }
 
-/** Puts the built web app into the APK under `assets/dist`, excluding desktop CLI installer bundles. */
+/** Puts the Android-specific web build into the APK under `assets/dist`. */
 abstract class PackWebDist : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -62,12 +62,10 @@ abstract class PackWebDist : DefaultTask() {
     @TaskAction
     fun pack() {
         check(dist.file("index.html").get().asFile.exists()) {
-            "apps/web/dist is missing. Run `pnpm --filter @koiro/web build` in the repository root first."
+            "apps/web/dist-android is missing. Run `pnpm apk` (or `pnpm --filter @koiro/web build:android`) first."
         }
         files.sync {
-            from(dist) {
-                exclude("downloads/**")
-            }
+            from(dist)
             into(output.dir("dist"))
         }
     }
@@ -75,7 +73,7 @@ abstract class PackWebDist : DefaultTask() {
 
 val packWebDist =
     tasks.register<PackWebDist>("packWebDist") {
-        dist = rootProject.layout.projectDirectory.dir("../web/dist")
+        dist = rootProject.layout.projectDirectory.dir("../web/dist-android")
     }
 
 androidComponents.onVariants { variant ->

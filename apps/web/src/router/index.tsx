@@ -138,6 +138,14 @@ export const router = createBrowserRouter([
         path: '/about',
         lazy: lazyPage(() => import('@/pages/about'), open),
       },
+      ...(typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__
+        ? [
+            {
+              path: '/cache',
+              lazy: lazyPage(() => import('@/pages/cache'), view),
+            },
+          ]
+        : []),
       {
         path: '/profile',
         lazy: lazyPage(() => import('@/pages/profile'), loggedIn),

@@ -12,6 +12,12 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
+data class ImageCacheStats(
+    val bytes: Long,
+    val count: Int,
+    val limitBytes: Long,
+)
+
 /**
  * Disk LRU cache for immutable public images (cover art and avatars under `/img/<uuid>.<ext>`).
  *
@@ -43,9 +49,25 @@ class ImageCache(
         return fileResponse(fetched, mime)
     }
 
+    fun stats(): ImageCacheStats {
+        val files = cachedFiles()
+        return ImageCacheStats(
+            bytes = files.sumOf { it.length() },
+            count = files.size,
+            limitBytes = MAX_CACHE_BYTES,
+        )
+    }
+
+    fun clear() {
+        dir.listFiles()?.forEach { it.delete() }
+    }
+
     fun close() {
         trimmer.shutdown()
     }
+
+    private fun cachedFiles(): Array<File> =
+        dir.listFiles { file -> file.isFile && !file.name.endsWith(".tmp") } ?: emptyArray()
 
     private fun fetchAndStore(
         urlString: String,
@@ -75,7 +97,6 @@ class ImageCache(
                 return null
             }
             if (!tmp.renameTo(target)) {
-                // Another thread may have already persisted the same immutable image.
                 tmp.delete()
                 if (!target.isFile) return null
             }
@@ -99,7 +120,7 @@ class ImageCache(
         }
 
     private fun trimIfNeeded() {
-        val files = dir.listFiles { file -> file.isFile && !file.name.endsWith(".tmp") } ?: return
+        val files = cachedFiles()
         var total = files.sumOf { it.length() }
         if (total <= MAX_CACHE_BYTES) return
 
@@ -143,8 +164,8 @@ class ImageCache(
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 15_000
-        const val MAX_CACHE_BYTES = 150L * 1024L * 1024L
-        const val TRIM_TARGET_BYTES = 120L * 1024L * 1024L
+        const val MAX_CACHE_BYTES = 1024L * 1024L * 1024L
+        const val TRIM_TARGET_BYTES = 850L * 1024L * 1024L
         const val HEX = "0123456789abcdef"
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif", "avif", "svg")
         val RESPONSE_HEADERS =

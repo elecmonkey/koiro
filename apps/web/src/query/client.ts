@@ -1,6 +1,7 @@
 import type { Session } from '@koiro/shared';
 import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/http';
+import { clearNativeAudioCacheQuiet } from '@/utils/native-shell';
 import { queryKeys } from './keys';
 import { CACHE_MAX_AGE_MS, clearPersistedCache } from './persist';
 
@@ -20,6 +21,9 @@ export function createQueryClient(): QueryClient {
       onError: (error) => {
         if (error instanceof ApiError && error.status === 401) {
           void clearPersistedCache();
+          if (typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__) {
+            clearNativeAudioCacheQuiet();
+          }
           client.setQueryData<Session>(queryKeys.session, (session) =>
             session ? { ...session, user: null } : session,
           );

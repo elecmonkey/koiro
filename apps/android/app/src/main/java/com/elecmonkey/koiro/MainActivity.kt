@@ -12,6 +12,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -22,16 +23,24 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
     private lateinit var imageCache: ImageCache
+    private lateinit var audioCache: AudioCache
+    private val bridgeWorker = Executors.newSingleThreadExecutor()
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        imageCache = ImageCache(cacheDir)
+        audioCache = AudioCache(cacheDir)
 
         webView = WebView(this)
         webView.settings.apply {
@@ -39,9 +48,9 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
-        imageCache = ImageCache(cacheDir)
-        webView.webViewClient = Client(WebDist(assets), imageCache)
+        webView.webViewClient = Client(WebDist(assets), imageCache, audioCache)
         webView.webChromeClient = ChromeClient()
+        webView.addJavascriptInterface(ShellBridge(), "KoiroShell")
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             startDownload(url, userAgent, contentDisposition, mimetype)
         }
@@ -81,7 +90,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         clearFileChooserCallback()
+        bridgeWorker.shutdown()
         imageCache.close()
+        audioCache.close()
         root.removeView(webView)
         webView.destroy()
         super.onDestroy()
@@ -154,6 +165,121 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun resolveBridge(
+        callId: String,
+        payloadJson: String,
+    ) {
+        val escapedId = JSONObject.quote(callId)
+        val escapedPayload = JSONObject.quote(payloadJson)
+        runOnUiThread {
+            if (!isDestroyed) {
+                webView.evaluateJavascript(
+                    "window.__koiroBridgeResolve && window.__koiroBridgeResolve($escapedId, $escapedPayload);",
+                    null,
+                )
+            }
+        }
+    }
+
+    private fun buildOverviewJson(): String {
+        val audio = audioCache.stats()
+        val images = imageCache.stats()
+        val itemsArray = JSONArray()
+        for (item in audio.items) {
+            itemsArray.put(
+                JSONObject().apply {
+                    put("versionId", item.versionId)
+                    put("songId", item.songId)
+                    put("title", item.title)
+                    put("artist", item.artist)
+                    put("versionName", item.versionName)
+                    put("bytes", item.bytes)
+                    put("lastUsedAt", item.lastUsedAt)
+                },
+            )
+        }
+        return JSONObject()
+            .apply {
+                put("audioBytes", audio.bytes)
+                put("audioLimitBytes", audio.limitBytes)
+                put("audioItems", itemsArray)
+                put("imageBytes", images.bytes)
+                put("imageCount", images.count)
+                put("imageLimitBytes", images.limitBytes)
+            }.toString()
+    }
+
+    /** Native bridge exposed as `window.KoiroShell` for the Android-only cache manager & logout cleanup. */
+    private inner class ShellBridge {
+        @JavascriptInterface
+        fun recordTrackMeta(
+            versionId: String,
+            songId: String,
+            title: String,
+            artist: String,
+            versionName: String,
+        ) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                audioCache.recordTrackMeta(versionId, songId, title, artist, versionName)
+            }
+        }
+
+        @JavascriptInterface
+        fun getCacheOverview(callId: String) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                resolveBridge(callId, buildOverviewJson())
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteAudioItem(
+            callId: String,
+            versionId: String,
+        ) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                audioCache.deleteItem(versionId)
+                resolveBridge(callId, buildOverviewJson())
+            }
+        }
+
+        @JavascriptInterface
+        fun clearAudioCache(callId: String) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                audioCache.clear()
+                if (callId.isNotEmpty()) {
+                    resolveBridge(callId, buildOverviewJson())
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun clearImageCache(callId: String) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                imageCache.clear()
+                if (callId.isNotEmpty()) {
+                    resolveBridge(callId, buildOverviewJson())
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun clearAllMediaCache(callId: String) {
+            if (bridgeWorker.isShutdown) return
+            bridgeWorker.execute {
+                audioCache.clear()
+                imageCache.clear()
+                if (callId.isNotEmpty()) {
+                    resolveBridge(callId, buildOverviewJson())
+                }
+            }
+        }
+    }
+
     private inner class ChromeClient : WebChromeClient() {
         @Suppress("DEPRECATION")
         override fun onShowFileChooser(
@@ -182,11 +308,13 @@ class MainActivity : Activity() {
     private inner class Client(
         private val dist: WebDist,
         private val images: ImageCache,
+        private val audio: AudioCache,
     ) : WebViewClient() {
         override fun shouldInterceptRequest(
             view: WebView,
             request: WebResourceRequest,
-        ): WebResourceResponse? = dist.respond(request.url) ?: images.respond(request)
+        ): WebResourceResponse? =
+            dist.respond(request.url) ?: audio.respond(request) ?: images.respond(request)
 
         override fun shouldOverrideUrlLoading(
             view: WebView,
