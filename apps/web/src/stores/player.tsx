@@ -270,11 +270,30 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
         retriedVersionRef.current !== currentTrack.versionId
       ) {
         retriedVersionRef.current = currentTrack.versionId;
+        const failedSrc = audio.src;
+        const resumeAt = audio.currentTime;
+        const wasPaused = audio.paused;
         void (async () => {
           await deleteNativeAudioItem(currentTrack.versionId);
-          if (trackRef.current?.versionId !== currentTrack.versionId) return;
-          audio.src = audioUrl(currentTrack.versionId);
+          // 等待期间切了歌或重新点了播放，就不再接管
+          if (trackRef.current !== currentTrack || audio.src !== failedSrc) {
+            return;
+          }
+          // 换一个 URL：同一 URL 会复用内核里来自磁盘的旧缓冲，与网络来源混用后再次报错
+          const retrySrc = `${audioUrl(currentTrack.versionId)}?retry=${Date.now()}`;
+          audio.src = retrySrc;
+          audio.addEventListener(
+            'loadedmetadata',
+            () => {
+              if (audio.getAttribute('src') !== retrySrc) return;
+              if (resumeAt > 0) audio.currentTime = resumeAt;
+              if (wasPaused)
+                setState((prev) => ({ ...prev, isLoading: false }));
+            },
+            { once: true },
+          );
           audio.load();
+          if (wasPaused) return;
           try {
             await audio.play();
           } catch {
