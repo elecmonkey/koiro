@@ -106,6 +106,7 @@ export function MobilePlayer({ track }: { track: Track }) {
     <>
       {/* 停靠式 Mini Player Bar */}
       <Box
+        className="koiro-mini-player"
         sx={{
           position: 'fixed',
           left: 0,

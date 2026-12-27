@@ -79,9 +79,50 @@ html[data-tab-slide] .koiro-tab-content {
   view-transition-name: koiro-tab-content;
 }
 
+/* 顶栏、底栏与 Mini Player 同步提升到 View Transition Top Layer 更高层级，避免滑动内容盖住固定栏 */
+html[data-tab-slide] .koiro-mobile-topbar {
+  view-transition-name: koiro-mobile-topbar;
+}
+
+html[data-tab-slide] .koiro-mini-player {
+  view-transition-name: koiro-mini-player;
+}
+
+html[data-tab-slide] .koiro-bottom-nav {
+  view-transition-name: koiro-bottom-nav;
+}
+
 ::view-transition-group(koiro-tab-content) {
+  z-index: 1;
   animation: none;
   overflow: hidden;
+}
+
+::view-transition-group(koiro-mobile-topbar) {
+  z-index: 20;
+  animation: none;
+}
+
+::view-transition-group(koiro-mini-player) {
+  z-index: 25;
+  animation: none;
+}
+
+::view-transition-group(koiro-bottom-nav) {
+  z-index: 30;
+  animation: none;
+}
+
+::view-transition-old(koiro-mobile-topbar),
+::view-transition-old(koiro-mini-player),
+::view-transition-old(koiro-bottom-nav) {
+  display: none;
+}
+
+::view-transition-new(koiro-mobile-topbar),
+::view-transition-new(koiro-mini-player),
+::view-transition-new(koiro-bottom-nav) {
+  animation: none;
 }
 
 ::view-transition-old(koiro-tab-content),

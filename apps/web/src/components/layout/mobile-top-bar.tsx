@@ -25,6 +25,7 @@ export function MobileTopBar() {
 
   return (
     <AppBar
+      className="koiro-mobile-topbar"
       position="sticky"
       elevation={0}
       color="transparent"
