@@ -1,3 +1,12 @@
+/* 首页标题「声の色」专用子集字体（由 scripts/subset-fonts.ts 从 Noto Serif JP 裁剪） */
+@font-face {
+  font-family: 'Koiro Display JP';
+  src: url('./assets/fonts/koiro-display-jp.woff2') format('woff2');
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --background: #f6f3ef;
   --foreground: #1f1a16;
@@ -7,7 +16,7 @@
   --font-jp-sans: 'Zen Kaku Gothic New';
   /* 原先的 Shippori Mincho 只作为 Zen Kaku 之后的备用字体、实际不会生效，已移除 */
   --font-jp-serif: 'Noto Serif SC Variable';
-  --font-jp-display: 'Noto Serif JP Variable';
+  --font-jp-display: 'Koiro Display JP';
   --font-lyrics-en: 'Source Serif 4 Variable';
   --font-lyrics-zh: 'LXGW WenKai TC';
 }
