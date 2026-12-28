@@ -141,13 +141,10 @@ export function MobilePlayer({ track }: { track: Track }) {
           />
         </Box>
 
-        <Stack
-          direction="row"
-          spacing={1}
+        <Box
           sx={{
+            position: 'relative',
             flex: 1,
-            alignItems: 'center',
-            px: 1.5,
             minWidth: 0,
           }}
         >
@@ -155,15 +152,15 @@ export function MobilePlayer({ track }: { track: Track }) {
             onClick={() => setSheetOpen(true)}
             aria-label={`展开播放器：${track.title}`}
             sx={{
-              flex: 1,
-              minWidth: 0,
+              width: '100%',
               height: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'flex-start',
               gap: 1.25,
+              pl: 1.5,
+              pr: 11,
               textAlign: 'left',
-              borderRadius: 1,
             }}
           >
             {/* 小封面 */}
@@ -214,7 +211,18 @@ export function MobilePlayer({ track }: { track: Track }) {
             </Box>
           </ButtonBase>
 
-          <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
+          {/* 播放与关闭按钮 - 放在 ButtonBase 外部避免 button 嵌套 */}
+          <Stack
+            direction="row"
+            spacing={0.25}
+            sx={{
+              position: 'absolute',
+              right: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              alignItems: 'center',
+            }}
+          >
             <IconButton
               size="small"
               onClick={handleTogglePlay}
@@ -246,7 +254,7 @@ export function MobilePlayer({ track }: { track: Track }) {
               <Close fontSize="small" />
             </IconButton>
           </Stack>
-        </Stack>
+        </Box>
       </Box>
 
       {/* 展开态可下拉关闭的 Bottom Sheet 播放面板 */}
