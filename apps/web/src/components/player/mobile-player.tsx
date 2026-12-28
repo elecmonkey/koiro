@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LyricLine } from '@koiro/shared';
 import {
   Box,
@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import {
   Close,
+  CloseFullscreenRounded,
   KeyboardArrowDownRounded,
   MusicNote,
   OpenInNewRounded,
@@ -26,6 +27,7 @@ import {
 import { usePlayer, type Track } from '@/stores/player';
 import { useBackToClose } from '@/utils/use-back-to-close';
 import { LyricsDisplay } from './lyrics-display';
+import { LyricsScroller } from './lyrics-scroller';
 import { useLyricsSync } from './use-lyrics-sync';
 
 function formatTime(seconds: number): string {
@@ -76,18 +78,56 @@ export function MobilePlayer({ track }: { track: Track }) {
     seek,
   } = usePlayer();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [lyricsExpanded, setLyricsExpanded] = useState(false);
 
-  useBackToClose(sheetOpen, () => setSheetOpen(false));
+  const lines = lyrics?.lines ?? NO_LINES;
+  const lyricsLoading = track.lyricsId !== null && lyrics === null;
+  const hasLyrics = lines.length > 0;
+  const showFullLyrics = lyricsExpanded && (hasLyrics || lyricsLoading);
 
-  const { currentIndex, prevLine, currentLine, nextLine, isPreview } =
-    useLyricsSync(lyrics?.lines ?? NO_LINES, currentTime);
+  // 切到明确无歌词的曲目时重置展开状态
+  useEffect(() => {
+    if (track.lyricsId === null) {
+      setLyricsExpanded(false);
+    }
+  }, [track.versionId, track.lyricsId]);
+
+  const showFullLyricsRef = useRef(showFullLyrics);
+  showFullLyricsRef.current = showFullLyrics;
+
+  const playbackRef = useRef({ isPlaying, isLoading, duration });
+  playbackRef.current = { isPlaying, isLoading, duration };
+
+  const handleCloseSheet = useCallback(() => {
+    setSheetOpen(false);
+    setLyricsExpanded(false);
+  }, []);
+
+  const handleExpandLyrics = useCallback(() => {
+    setLyricsExpanded(true);
+  }, []);
+
+  useBackToClose(sheetOpen, () => {
+    if (showFullLyricsRef.current) {
+      showFullLyricsRef.current = false;
+      setLyricsExpanded(false);
+      return false;
+    }
+    handleCloseSheet();
+  });
+
+  const { currentIndex, currentLine, hasTimestamps, isPreview } = useLyricsSync(
+    lines,
+    currentTime,
+  );
 
   const showBottomNav = isBottomNavVisible(pathname);
   const progress =
     duration > 0
       ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
       : 0;
-  const activeLyricText = !isPreview ? linePlainText(currentLine) : '';
+  const activeLyricText =
+    hasTimestamps && !isPreview ? linePlainText(currentLine) : '';
   const subtitle = activeLyricText || track.artist || track.extraVersionLabel;
 
   const handleTogglePlay = (event: React.MouseEvent) => {
@@ -98,9 +138,27 @@ export function MobilePlayer({ track }: { track: Track }) {
 
   const handleStop = (event: React.MouseEvent) => {
     event.stopPropagation();
-    setSheetOpen(false);
+    handleCloseSheet();
     stop();
   };
+
+  const handleSeekLine = useCallback(
+    (timeSeconds: number) => {
+      const {
+        isPlaying: playing,
+        isLoading: loading,
+        duration: totalDuration,
+      } = playbackRef.current;
+      if (loading || totalDuration <= 0) return;
+      // 略加 5ms 余量避免浮点/解码器精度误差导致短暂回跳上一句
+      const target = Math.min(totalDuration, timeSeconds + 0.005);
+      seek(target);
+      if (!playing) {
+        resume();
+      }
+    },
+    [seek, resume],
+  );
 
   return (
     <>
@@ -262,7 +320,7 @@ export function MobilePlayer({ track }: { track: Track }) {
         anchor="bottom"
         open={sheetOpen}
         onOpen={() => setSheetOpen(true)}
-        onClose={() => setSheetOpen(false)}
+        onClose={handleCloseSheet}
         disableSwipeToOpen
         disableDiscovery
         swipeAreaWidth={0}
@@ -274,228 +332,430 @@ export function MobilePlayer({ track }: { track: Track }) {
               bgcolor: 'background.paper',
               backgroundImage:
                 'radial-gradient(circle at top center, rgba(45,107,95,0.08), transparent 55%)',
-              maxHeight: '90dvh',
+              height: showFullLyrics ? '92dvh' : 'auto',
+              maxHeight: '92dvh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
               pb: 'calc(20px + env(safe-area-inset-bottom))',
             },
           },
         }}
       >
-        <Stack spacing={2} sx={{ px: 2.5, pt: 1.25 }}>
-          {/* 顶部下拉把手（支持向下滑动或点击收起） */}
-          <Box
-            onClick={() => setSheetOpen(false)}
+        {showFullLyrics ? (
+          <Stack
             sx={{
-              width: 36,
-              height: 4,
-              borderRadius: 999,
-              bgcolor: 'rgba(31, 26, 22, 0.18)',
-              alignSelf: 'center',
-              cursor: 'grab',
-            }}
-          />
-
-          {/* 面板顶栏：收起 / 居中标题（非主版本时附轻巧标签） / 查看详情与关闭 */}
-          <Box
-            sx={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
+              flex: 1,
+              minHeight: 0,
+              pt: 1.25,
             }}
           >
-            <IconButton
-              size="small"
-              onClick={() => setSheetOpen(false)}
-              aria-label="收起播放器"
-            >
-              <KeyboardArrowDownRounded />
-            </IconButton>
+            {/* 顶部下拉把手 */}
+            <Box
+              onClick={handleCloseSheet}
+              sx={{
+                width: 36,
+                height: 4,
+                borderRadius: 999,
+                bgcolor: 'rgba(31, 26, 22, 0.18)',
+                alignSelf: 'center',
+                cursor: 'grab',
+                mb: 1.25,
+                flexShrink: 0,
+              }}
+            />
+
+            {/* 歌词态顶栏：小封面 + 歌名歌手（点击返回封面态） / 收起歌词与关闭 */}
             <Stack
               direction="row"
-              spacing={0.75}
+              spacing={1}
               sx={{
-                position: 'absolute',
-                left: '50%',
-                transform: 'translateX(-50%)',
                 alignItems: 'center',
-                pointerEvents: 'none',
-                maxWidth: '55%',
+                px: 2,
+                pb: 1,
+                flexShrink: 0,
               }}
             >
-              <Typography
-                variant="caption"
-                noWrap
-                sx={{ color: 'text.secondary' }}
+              <ButtonBase
+                onClick={() => setLyricsExpanded(false)}
+                aria-label="返回播放封面"
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  gap: 1.25,
+                  py: 0.5,
+                  px: 0.5,
+                  borderRadius: 1.5,
+                  textAlign: 'left',
+                }}
               >
-                正在播放
-              </Typography>
-              {track.extraVersionLabel && (
                 <Box
-                  component="span"
                   sx={{
-                    px: 0.75,
-                    py: 0.15,
+                    width: 36,
+                    height: 36,
                     borderRadius: 1,
-                    bgcolor: 'rgba(31, 26, 22, 0.06)',
-                    color: 'text.secondary',
-                    fontSize: 10.5,
-                    lineHeight: 1.3,
-                    whiteSpace: 'nowrap',
+                    bgcolor: 'grey.200',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    flexShrink: 0,
+                    border: '1px solid rgba(31, 26, 22, 0.06)',
                   }}
                 >
-                  {track.extraVersionLabel}
+                  {track.coverUrl ? (
+                    <Box
+                      component="img"
+                      src={track.coverUrl}
+                      alt={track.title}
+                      sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <MusicNote sx={{ color: 'grey.400', fontSize: 18 }} />
+                  )}
                 </Box>
-              )}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{ fontWeight: 600, lineHeight: 1.3 }}
+                  >
+                    {track.title}
+                  </Typography>
+                  {track.artist && (
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{ color: 'text.secondary', display: 'block' }}
+                    >
+                      {track.artist}
+                    </Typography>
+                  )}
+                </Box>
+              </ButtonBase>
+
+              <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
+                <IconButton
+                  size="small"
+                  onClick={() => setLyricsExpanded(false)}
+                  aria-label="收起歌词"
+                >
+                  <CloseFullscreenRounded fontSize="small" />
+                </IconButton>
+                <IconButton
+                  size="small"
+                  onClick={handleCloseSheet}
+                  aria-label="收起播放器"
+                >
+                  <KeyboardArrowDownRounded />
+                </IconButton>
+              </Stack>
             </Stack>
-            <Stack direction="row" spacing={0.5}>
-              <IconButton
-                size="small"
-                component={Link}
-                to={`/songs/${track.songId}`}
-                onClick={() => setSheetOpen(false)}
-                aria-label="查看歌曲详情"
-              >
-                <OpenInNewRounded fontSize="small" />
-              </IconButton>
-              <IconButton
-                size="small"
-                onClick={handleStop}
-                aria-label="关闭播放器"
-              >
-                <Close fontSize="small" />
-              </IconButton>
-            </Stack>
-          </Box>
 
-          {/* 大封面 */}
-          <Box
-            sx={{
-              width: 'min(220px, 56vw)',
-              height: 'min(220px, 56vw)',
-              alignSelf: 'center',
-              borderRadius: 2.5,
-              bgcolor: 'grey.200',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-              boxShadow: '0 14px 32px rgba(31, 26, 22, 0.16)',
-            }}
-          >
-            {track.coverUrl ? (
-              <Box
-                component="img"
-                src={track.coverUrl}
-                alt={track.title}
-                sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            ) : (
-              <MusicNote sx={{ color: 'grey.400', fontSize: 56 }} />
-            )}
-          </Box>
-
-          {/* 歌名与歌手 */}
-          <Stack spacing={0.25} sx={{ textAlign: 'center', px: 1 }}>
-            <Typography
-              variant="h6"
-              noWrap
-              sx={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}
-            >
-              {track.title}
-            </Typography>
-            {track.artist && (
-              <Typography
-                variant="body2"
-                noWrap
-                sx={{ color: 'text.secondary' }}
-              >
-                {track.artist}
-              </Typography>
-            )}
-          </Stack>
-
-          {/* 同步歌词 */}
-          <Box
-            sx={{
-              borderRadius: 2,
-              bgcolor: 'rgba(31, 26, 22, 0.03)',
-              px: 1,
-              py: 0.5,
-            }}
-          >
-            <LyricsDisplay
+            {/* 全高可上下翻阅歌词列表 */}
+            <LyricsScroller
+              lines={lines}
               currentIndex={currentIndex}
-              prevLine={prevLine}
-              currentLine={currentLine}
-              nextLine={nextLine}
-              isPreview={isPreview}
+              hasTimestamps={hasTimestamps}
+              isLoading={lyricsLoading}
               languages={lyrics?.languages}
+              align="center"
+              density="spacious"
+              onSeekLine={handleSeekLine}
+              stopTouchPropagation
             />
-          </Box>
 
-          {/* 进度条 */}
-          <Box sx={{ px: 0.5 }}>
-            <Slider
-              value={currentTime}
-              max={duration || 100}
-              onChange={(_, value) => seek(value)}
-              size="small"
-              disabled={isLoading || duration === 0}
+            {/* 底部紧凑播放控制 */}
+            <Stack spacing={1} sx={{ px: 2.5, pt: 1, flexShrink: 0 }}>
+              <Box sx={{ px: 0.5 }}>
+                <Slider
+                  value={currentTime}
+                  max={duration || 100}
+                  onChange={(_, value) => seek(value)}
+                  size="small"
+                  disabled={isLoading || duration === 0}
+                  sx={{
+                    py: 0.5,
+                    '& .MuiSlider-thumb': {
+                      width: 12,
+                      height: 12,
+                    },
+                    '& .MuiSlider-rail': {
+                      opacity: 0.25,
+                    },
+                  }}
+                />
+                <Stack
+                  direction="row"
+                  sx={{ justifyContent: 'space-between', mt: -0.5 }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{ color: 'text.secondary' }}
+                  >
+                    {formatTime(currentTime)}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ color: 'text.secondary' }}
+                  >
+                    {formatTime(duration)}
+                  </Typography>
+                </Stack>
+              </Box>
+
+              <Stack
+                direction="row"
+                sx={{ justifyContent: 'center', alignItems: 'center' }}
+              >
+                <IconButton
+                  onClick={isPlaying ? pause : resume}
+                  disabled={isLoading}
+                  aria-label={isPlaying ? '暂停' : '播放'}
+                  sx={{
+                    bgcolor: 'primary.main',
+                    color: 'primary.contrastText',
+                    width: 46,
+                    height: 46,
+                    boxShadow: '0 6px 16px rgba(45, 107, 95, 0.28)',
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    '&.Mui-disabled': {
+                      bgcolor: 'grey.300',
+                      color: 'grey.500',
+                    },
+                  }}
+                >
+                  {isLoading ? (
+                    <LoadingSpinner size={18} />
+                  ) : isPlaying ? (
+                    <Pause />
+                  ) : (
+                    <PlayArrow />
+                  )}
+                </IconButton>
+              </Stack>
+            </Stack>
+          </Stack>
+        ) : (
+          <Stack spacing={2} sx={{ px: 2.5, pt: 1.25 }}>
+            {/* 顶部下拉把手（支持向下滑动或点击收起） */}
+            <Box
+              onClick={handleCloseSheet}
               sx={{
-                py: 0.5,
-                '& .MuiSlider-thumb': {
-                  width: 14,
-                  height: 14,
-                },
-                '& .MuiSlider-rail': {
-                  opacity: 0.25,
-                },
+                width: 36,
+                height: 4,
+                borderRadius: 999,
+                bgcolor: 'rgba(31, 26, 22, 0.18)',
+                alignSelf: 'center',
+                cursor: 'grab',
               }}
             />
+
+            {/* 面板顶栏：收起 / 居中标题（非主版本时附轻巧标签） / 查看详情与关闭 */}
+            <Box
+              sx={{
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <IconButton
+                size="small"
+                onClick={handleCloseSheet}
+                aria-label="收起播放器"
+              >
+                <KeyboardArrowDownRounded />
+              </IconButton>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                sx={{
+                  position: 'absolute',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  alignItems: 'center',
+                  pointerEvents: 'none',
+                  maxWidth: '55%',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{ color: 'text.secondary' }}
+                >
+                  正在播放
+                </Typography>
+                {track.extraVersionLabel && (
+                  <Box
+                    component="span"
+                    sx={{
+                      px: 0.75,
+                      py: 0.15,
+                      borderRadius: 1,
+                      bgcolor: 'rgba(31, 26, 22, 0.06)',
+                      color: 'text.secondary',
+                      fontSize: 10.5,
+                      lineHeight: 1.3,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {track.extraVersionLabel}
+                  </Box>
+                )}
+              </Stack>
+              <Stack direction="row" spacing={0.5}>
+                <IconButton
+                  size="small"
+                  component={Link}
+                  to={`/songs/${track.songId}`}
+                  onClick={handleCloseSheet}
+                  aria-label="查看歌曲详情"
+                >
+                  <OpenInNewRounded fontSize="small" />
+                </IconButton>
+                <IconButton
+                  size="small"
+                  onClick={handleStop}
+                  aria-label="关闭播放器"
+                >
+                  <Close fontSize="small" />
+                </IconButton>
+              </Stack>
+            </Box>
+
+            {/* 大封面 */}
+            <Box
+              sx={{
+                width: 'min(220px, 56vw)',
+                height: 'min(220px, 56vw)',
+                alignSelf: 'center',
+                borderRadius: 2.5,
+                bgcolor: 'grey.200',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                boxShadow: '0 14px 32px rgba(31, 26, 22, 0.16)',
+              }}
+            >
+              {track.coverUrl ? (
+                <Box
+                  component="img"
+                  src={track.coverUrl}
+                  alt={track.title}
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <MusicNote sx={{ color: 'grey.400', fontSize: 56 }} />
+              )}
+            </Box>
+
+            {/* 歌名与歌手 */}
+            <Stack spacing={0.25} sx={{ textAlign: 'center', px: 1 }}>
+              <Typography
+                variant="h6"
+                noWrap
+                sx={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}
+              >
+                {track.title}
+              </Typography>
+              {track.artist && (
+                <Typography
+                  variant="body2"
+                  noWrap
+                  sx={{ color: 'text.secondary' }}
+                >
+                  {track.artist}
+                </Typography>
+              )}
+            </Stack>
+
+            {/* 同步歌词（点击进入全屏歌词态） */}
+            <Box
+              sx={{
+                borderRadius: 2,
+                bgcolor: 'rgba(31, 26, 22, 0.03)',
+                overflow: 'hidden',
+              }}
+            >
+              <LyricsDisplay
+                lines={lines}
+                currentIndex={currentIndex}
+                hasTimestamps={hasTimestamps}
+                isLoading={lyricsLoading}
+                languages={lyrics?.languages}
+                onExpand={hasLyrics ? handleExpandLyrics : undefined}
+              />
+            </Box>
+
+            {/* 进度条 */}
+            <Box sx={{ px: 0.5 }}>
+              <Slider
+                value={currentTime}
+                max={duration || 100}
+                onChange={(_, value) => seek(value)}
+                size="small"
+                disabled={isLoading || duration === 0}
+                sx={{
+                  py: 0.5,
+                  '& .MuiSlider-thumb': {
+                    width: 14,
+                    height: 14,
+                  },
+                  '& .MuiSlider-rail': {
+                    opacity: 0.25,
+                  },
+                }}
+              />
+              <Stack
+                direction="row"
+                sx={{ justifyContent: 'space-between', mt: -0.5 }}
+              >
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  {formatTime(currentTime)}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  {formatTime(duration)}
+                </Typography>
+              </Stack>
+            </Box>
+
+            {/* 大号居中播放/暂停按钮 */}
             <Stack
               direction="row"
-              sx={{ justifyContent: 'space-between', mt: -0.5 }}
+              sx={{ justifyContent: 'center', alignItems: 'center', pt: 0.5 }}
             >
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                {formatTime(currentTime)}
-              </Typography>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                {formatTime(duration)}
-              </Typography>
+              <IconButton
+                onClick={isPlaying ? pause : resume}
+                disabled={isLoading}
+                aria-label={isPlaying ? '暂停' : '播放'}
+                sx={{
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
+                  width: 56,
+                  height: 56,
+                  boxShadow: '0 8px 20px rgba(45, 107, 95, 0.32)',
+                  '&:hover': { bgcolor: 'primary.dark' },
+                  '&.Mui-disabled': { bgcolor: 'grey.300', color: 'grey.500' },
+                }}
+              >
+                {isLoading ? (
+                  <LoadingSpinner size={22} />
+                ) : isPlaying ? (
+                  <Pause fontSize="large" />
+                ) : (
+                  <PlayArrow fontSize="large" />
+                )}
+              </IconButton>
             </Stack>
-          </Box>
-
-          {/* 大号居中播放/暂停按钮 */}
-          <Stack
-            direction="row"
-            sx={{ justifyContent: 'center', alignItems: 'center', pt: 0.5 }}
-          >
-            <IconButton
-              onClick={isPlaying ? pause : resume}
-              disabled={isLoading}
-              aria-label={isPlaying ? '暂停' : '播放'}
-              sx={{
-                bgcolor: 'primary.main',
-                color: 'primary.contrastText',
-                width: 56,
-                height: 56,
-                boxShadow: '0 8px 20px rgba(45, 107, 95, 0.32)',
-                '&:hover': { bgcolor: 'primary.dark' },
-                '&.Mui-disabled': { bgcolor: 'grey.300', color: 'grey.500' },
-              }}
-            >
-              {isLoading ? (
-                <LoadingSpinner size={22} />
-              ) : isPlaying ? (
-                <Pause fontSize="large" />
-              ) : (
-                <PlayArrow fontSize="large" />
-              )}
-            </IconButton>
           </Stack>
-        </Stack>
+        )}
       </SwipeableDrawer>
     </>
   );

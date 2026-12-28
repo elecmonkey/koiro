@@ -2,16 +2,18 @@ import type { LyricLine } from '@koiro/shared';
 import { useMemo } from 'react';
 
 export interface LyricsSyncResult {
+  /** 当前高亮行索引；无时间轴或尚未到第一句时为 -1 */
   currentIndex: number;
-  prevLine: LyricLine | null;
+  /** 当前高亮行；未命中时为 null */
   currentLine: LyricLine | null;
-  nextLine: LyricLine | null;
-  /** 是否处于预览模式（第一句歌词开始前） */
+  /** 歌词是否带有有效时间轴 */
+  hasTimestamps: boolean;
+  /** 是否处于第一句开始前的预览期 */
   isPreview: boolean;
 }
 
 /**
- * 二分查找当前应该显示的歌词行
+ * 二分查找当前应该高亮的歌词行
  * @param lines 歌词行（按 startMs 排列，接口保证）
  * @returns 当前行索引；还没到第一行时为 -1
  */
@@ -38,35 +40,33 @@ function findCurrentLineIndex(
  * @param lines 歌词行
  * @param currentTime 当前播放时间（秒）
  */
-/** 越界时为 null */
-function lineAt(lines: readonly LyricLine[], index: number): LyricLine | null {
-  return index >= 0 && index < lines.length ? lines[index] : null;
-}
-
 export function useLyricsSync(
   lines: readonly LyricLine[],
   currentTime: number,
 ): LyricsSyncResult {
-  const currentIndex = useMemo(
-    () => findCurrentLineIndex(lines, currentTime * 1000),
-    [lines, currentTime],
+  const hasTimestamps = useMemo(
+    () => lines.some((line) => line.startMs > 0),
+    [lines],
   );
 
-  // 第一句歌词开始前，显示前三行作为预览（不高亮）
-  if (currentIndex === -1) {
+  const currentIndex = useMemo(() => {
+    if (!hasTimestamps) return -1;
+    return findCurrentLineIndex(lines, currentTime * 1000);
+  }, [lines, hasTimestamps, currentTime]);
+
+  if (!hasTimestamps) {
     return {
-      currentIndex,
-      prevLine: lineAt(lines, 0),
-      currentLine: lineAt(lines, 1),
-      nextLine: lineAt(lines, 2),
-      isPreview: lines.length > 0,
+      currentIndex: -1,
+      currentLine: null,
+      hasTimestamps: false,
+      isPreview: false,
     };
   }
+
   return {
     currentIndex,
-    prevLine: lineAt(lines, currentIndex - 1),
-    currentLine: lines[currentIndex],
-    nextLine: lineAt(lines, currentIndex + 1),
-    isPreview: false,
+    currentLine: currentIndex >= 0 ? lines[currentIndex] : null,
+    hasTimestamps: true,
+    isPreview: currentIndex === -1 && lines.length > 0,
   };
 }

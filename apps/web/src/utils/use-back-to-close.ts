@@ -26,10 +26,13 @@ function removeEntry() {
 /**
  * 让手机系统返回键 / 浏览器后退优先关闭当前打开的弹层（如播放面板），
  * 而不是直接离开当前页面。额外压入的历史条目对路由器透明，不引起底层页面重渲染。
+ *
+ * 若 `onClose` 返回 `false`，表示本次返回键已被消费（例如从歌词态退回封面态）但弹层
+ * 仍保持打开，hook 会补压历史条目以继续拦截下一次返回键。
  */
 export function useBackToClose(
   open: boolean,
-  onClose: () => void,
+  onClose: () => boolean | void,
   canClose = true,
 ) {
   const latest = useRef({ onClose, canClose });
@@ -51,8 +54,13 @@ export function useBackToClose(
       if (!hasEntry) return;
       event.stopImmediatePropagation();
       hasEntry = false;
-      if (latest.current.canClose) latest.current.onClose();
-      else addEntry();
+      if (!latest.current.canClose) {
+        addEntry();
+        return;
+      }
+      if (latest.current.onClose() === false) {
+        addEntry();
+      }
     };
 
     window.addEventListener('popstate', onPop, { capture: true });
