@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { OpenInFullRounded } from '@mui/icons-material';
 import type { Language, LyricLine, Span } from '@koiro/shared';
+import { LyricRuby } from '@/components/ui/lyric-ruby';
 import { lyricsFontFamily } from '@/utils/lyrics-font';
 
 export const DEFAULT_LYRICS_FONT =
@@ -31,16 +32,7 @@ export function LyricSpans({ spans }: { spans: readonly Span[] }) {
           case 'text':
             return <span key={index}>{span.text}</span>;
           case 'ruby':
-            return (
-              <ruby key={index} style={{ rubyPosition: 'over' }}>
-                {span.base}
-                <rp>(</rp>
-                <rt style={{ fontSize: '0.68em', fontWeight: 400 }}>
-                  {span.ruby}
-                </rt>
-                <rp>)</rp>
-              </ruby>
-            );
+            return <LyricRuby key={index} base={span.base} ruby={span.ruby} />;
         }
       })}
     </>

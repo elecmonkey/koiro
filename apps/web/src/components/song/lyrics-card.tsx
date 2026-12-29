@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, CardContent, Stack, Tab, Tabs, Typography } from '@mui/material';
 import type { LyricLine, Lyrics, Span } from '@koiro/shared';
 import { defaultIndex } from '@/utils/default-index';
+import { LyricRuby } from '@/components/ui/lyric-ruby';
 import { lyricsFontFamily } from '@/utils/lyrics-font';
 
 /** 歌词全文，多份歌词时可以切换 */
@@ -76,11 +77,6 @@ function SpanView({ span }: { span: Span }) {
     case 'text':
       return <span>{span.text}</span>;
     case 'ruby':
-      return (
-        <ruby>
-          {span.base}
-          <rt style={{ fontSize: '0.7em' }}>{span.ruby}</rt>
-        </ruby>
-      );
+      return <LyricRuby base={span.base} ruby={span.ruby} />;
   }
 }

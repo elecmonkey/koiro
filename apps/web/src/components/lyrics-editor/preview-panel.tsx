@@ -1,5 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import type { Language, LyricLine, Span } from '@koiro/shared';
+import { LyricRuby } from '@/components/ui/lyric-ruby';
 import { lyricsFontFamily } from '@/utils/lyrics-font';
 
 type PreviewPanelProps = {
@@ -56,11 +57,6 @@ function SpanView({ span }: { span: Span }) {
     case 'text':
       return <span>{span.text}</span>;
     case 'ruby':
-      return (
-        <ruby>
-          {span.base}
-          <rt style={{ fontSize: '0.7em' }}>{span.ruby}</rt>
-        </ruby>
-      );
+      return <LyricRuby base={span.base} ruby={span.ruby} />;
   }
 }
