@@ -43,27 +43,25 @@ async fn cross_script_search_across_songs_lyrics_and_playlists(pool: PgPool) {
         "/songs",
         Some((&state, owner)),
         Some(json!({
-            "song": {
-                "title": "桜の楽園",
-                "description": "",
-                "coverObjectId": fake_image_key(),
-                "staff": [{ "role": "作曲", "names": ["澤野弘之"] }],
-                "versions": [{
-                    "name": "主版本",
-                    "objectId": fake_audio_key(),
-                    "isDefault": true,
-                    "lyricsName": "原词",
-                }],
-                "lyrics": [{
-                    "name": "原词",
-                    "isDefault": true,
-                    "languages": ["ja"],
-                    "lines": [
-                        { "startMs": 0, "endMs": 2000, "spans": [{ "type": "text", "text": "君の聲を聴かせて" }] },
-                        { "startMs": 2000, "endMs": 4000, "spans": [{ "type": "text", "text": "さくら舞う夜に黒猫と臺灣" }] },
-                    ],
-                }],
-            },
+            "title": "桜の楽園",
+            "description": "",
+            "coverObjectId": fake_image_key(),
+            "staff": [{ "role": "作曲", "names": ["澤野弘之"] }],
+            "versions": [{
+                "name": "主版本",
+                "objectId": fake_audio_key(),
+                "isDefault": true,
+                "lyricsName": "原词",
+            }],
+            "lyrics": [{
+                "name": "原词",
+                "isDefault": true,
+                "languages": ["ja"],
+                "lines": [
+                    { "startMs": 0, "endMs": 2000, "spans": [{ "type": "text", "text": "君の聲を聴かせて" }] },
+                    { "startMs": 2000, "endMs": 4000, "spans": [{ "type": "text", "text": "さくら舞う夜に黒猫と臺灣" }] },
+                ],
+            }],
             "playlistIds": [],
         })),
     )
@@ -184,19 +182,17 @@ async fn cross_script_search_across_songs_lyrics_and_playlists(pool: PgPool) {
         "/songs",
         Some((&state, owner)),
         Some(json!({
-            "song": {
-                "title": "樱の乐园",
-                "description": "",
-                "coverObjectId": fake_image_key(),
-                "staff": [],
-                "versions": [{
-                    "name": "主版本",
-                    "objectId": fake_audio_key(),
-                    "isDefault": true,
-                    "lyricsName": null,
-                }],
-                "lyrics": [],
-            },
+            "title": "樱の乐园",
+            "description": "",
+            "coverObjectId": fake_image_key(),
+            "staff": [],
+            "versions": [{
+                "name": "主版本",
+                "objectId": fake_audio_key(),
+                "isDefault": true,
+                "lyricsName": null,
+            }],
+            "lyrics": [],
             "playlistIds": [],
         })),
     )
