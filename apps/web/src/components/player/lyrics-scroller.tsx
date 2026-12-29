@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Box, ButtonBase, Chip, Fade, Typography } from '@mui/material';
+import { Box, ButtonBase, Fade, Tooltip, Typography } from '@mui/material';
 import { MyLocationRounded } from '@mui/icons-material';
 import type { Language, LyricLine } from '@koiro/shared';
 import { LyricSpans, resolveLyricsFont } from './lyrics-display';
@@ -420,7 +420,7 @@ export const LyricsScroller = memo(function LyricsScroller({
         })}
       </Box>
 
-      {/* 手动翻阅歌词时浮现「回到当前」快捷胶囊 */}
+      {/* 手动翻阅歌词时浮现「回到当前」圆形定位按钮 */}
       <Fade in={hasTimestamps && userScrolling} unmountOnExit>
         <Box
           sx={{
@@ -430,23 +430,38 @@ export const LyricsScroller = memo(function LyricsScroller({
             zIndex: 2,
           }}
         >
-          <Chip
-            size="small"
-            icon={<MyLocationRounded sx={{ fontSize: 14 }} />}
-            label="回到当前"
-            onClick={handleRecenter}
-            sx={{
-              bgcolor: 'rgba(253, 250, 246, 0.94)',
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(45, 107, 95, 0.22)',
-              color: 'primary.main',
-              fontWeight: 500,
-              boxShadow: '0 4px 12px rgba(31, 26, 22, 0.1)',
-              '&:hover': {
-                bgcolor: 'rgba(253, 250, 246, 1)',
-              },
-            }}
-          />
+          <Tooltip title="回到当前" placement="left">
+            <ButtonBase
+              onClick={handleRecenter}
+              aria-label="回到当前"
+              sx={{
+                width: isSpacious ? 36 : 32,
+                height: isSpacious ? 36 : 32,
+                borderRadius: '50%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: 'rgba(253, 250, 246, 0.88)',
+                backdropFilter: 'blur(14px)',
+                border: '1px solid rgba(31, 26, 22, 0.1)',
+                boxShadow: '0 2px 10px rgba(31, 26, 22, 0.07)',
+                color: 'primary.main',
+                transition:
+                  'background-color 160ms ease, border-color 160ms ease, transform 140ms ease',
+                '&:active': {
+                  transform: 'scale(0.94)',
+                },
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': {
+                    bgcolor: 'rgba(253, 250, 246, 0.98)',
+                    borderColor: 'rgba(45, 107, 95, 0.28)',
+                  },
+                },
+              }}
+            >
+              <MyLocationRounded sx={{ fontSize: isSpacious ? 17 : 15 }} />
+            </ButtonBase>
+          </Tooltip>
         </Box>
       </Fade>
     </Box>
