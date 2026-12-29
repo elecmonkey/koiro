@@ -342,6 +342,86 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     };
   }, []);
 
+  // 非 Android 壳环境：接入浏览器标准 Media Session API，提供桌面/移动端浏览器媒体控制与封面展示
+  useEffect(() => {
+    if (typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__) return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+
+    const ms = navigator.mediaSession;
+    const setHandler = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler | null,
+    ) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // 部分浏览器不支持特定 action
+      }
+    };
+
+    setHandler('play', () => resume());
+    setHandler('pause', () => pause());
+    setHandler('stop', () => stop());
+    setHandler('seekto', (details) => {
+      if (details.seekTime !== undefined) {
+        seek(details.seekTime);
+      }
+    });
+
+    return () => {
+      setHandler('play', null);
+      setHandler('pause', null);
+      setHandler('stop', null);
+      setHandler('seekto', null);
+    };
+  }, [pause, resume, seek, stop]);
+
+  useEffect(() => {
+    if (typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__) return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+
+    const ms = navigator.mediaSession;
+    if (!state.track) {
+      ms.metadata = null;
+      ms.playbackState = 'none';
+      return;
+    }
+
+    if (typeof MediaMetadata !== 'undefined') {
+      ms.metadata = new MediaMetadata({
+        title: state.track.title,
+        artist: state.track.artist || 'Koiro',
+        album: state.track.extraVersionLabel || state.track.versionName || '',
+        artwork: state.track.coverUrl ? [{ src: state.track.coverUrl }] : [],
+      });
+    }
+    ms.playbackState = state.isPlaying ? 'playing' : 'paused';
+  }, [state.track, state.isPlaying]);
+
+  useEffect(() => {
+    if (typeof __ANDROID_SHELL__ !== 'undefined' && __ANDROID_SHELL__) return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+    if (!state.track || !isFinite(state.duration) || state.duration <= 0) {
+      return;
+    }
+
+    try {
+      navigator.mediaSession.setPositionState?.({
+        duration: state.duration,
+        playbackRate: 1,
+        position: Math.max(0, Math.min(state.currentTime, state.duration)),
+      });
+    } catch {
+      // ignore
+    }
+  }, [state.track, state.duration, state.isPlaying, state.currentTime]);
+
   return (
     <PlayerContext.Provider
       value={{
