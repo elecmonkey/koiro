@@ -7,7 +7,7 @@ use crate::{
         SongOption, SongSummary, UserId,
     },
     auth::{Auth, CanView, Upload, require_owner_or_admin},
-    db::like_pattern,
+    cjk,
     error::{AppError, AppResult},
     songs::{self, write},
     state::AppState,
@@ -55,37 +55,42 @@ async fn list_filtered(
 ) -> AppResult<Json<Page<SongSummary>>> {
     let staff = filter.staff.as_deref().map(str::trim);
     let language = filter.language.as_ref().map(|language| language.code());
-    let q = filter.q.as_deref().map(like_pattern);
-    let rows = sqlx::query!(
-        r#"SELECT s.id AS "id: SongId", count(*) OVER () AS "total!"
-           FROM songs s
-           LEFT JOIN song_playlists sp ON sp.song_id = s.id AND sp.playlist_id = $3
-           WHERE ($1::text IS NULL OR EXISTS (
-                     SELECT 1 FROM jsonb_array_elements(s.staff) x, jsonb_array_elements_text(x->'names') n
-                     WHERE n = $1))
-             AND ($2::text IS NULL OR EXISTS (
-                     SELECT 1 FROM lyrics l WHERE l.song_id = s.id AND $2 = ANY(l.languages)))
-             AND ($3::uuid IS NULL OR sp.song_id IS NOT NULL)
-             AND ($4::text IS NULL OR s.title ILIKE $4)
-             AND ($5::uuid IS NULL OR s.created_by = $5)
-           ORDER BY sp.position, s.updated_at DESC, s.id
-           LIMIT $6 OFFSET $7"#,
-        staff,
-        language,
-        filter.playlist as Option<PlaylistId>,
-        q,
-        owner as Option<UserId>,
-        page.limit(),
-        page.offset(),
+    let q = filter
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(cjk::normalize);
+    let rows: Vec<(SongId, i64)> = sqlx::query_as(
+        "SELECT s.id, count(*) OVER () AS total
+         FROM songs s
+         LEFT JOIN song_playlists sp ON sp.song_id = s.id AND sp.playlist_id = $3
+         WHERE ($1::text IS NULL OR EXISTS (
+                   SELECT 1 FROM jsonb_array_elements(s.staff) x, jsonb_array_elements_text(x->'names') n
+                   WHERE n = $1))
+           AND ($2::text IS NULL OR EXISTS (
+                   SELECT 1 FROM lyrics l WHERE l.song_id = s.id AND $2 = ANY(l.languages)))
+           AND ($3::uuid IS NULL OR sp.song_id IS NOT NULL)
+           AND ($4::text IS NULL OR strpos(s.title_norm, $4) > 0)
+           AND ($5::uuid IS NULL OR s.created_by = $5)
+         ORDER BY sp.position, s.updated_at DESC, s.id
+         LIMIT $6 OFFSET $7",
     )
+    .bind(staff)
+    .bind(language)
+    .bind(filter.playlist)
+    .bind(&q)
+    .bind(owner)
+    .bind(page.limit())
+    .bind(page.offset())
     .fetch_all(&state.pool)
     .await?;
     let total = match rows.first() {
-        Some(row) => row.total,
+        Some(&(_, total)) => total,
         // 这一页为空时窗口函数拿不到总数，单独数一次
         None => count(state, staff, language, filter.playlist, q.as_deref(), owner).await?,
     };
-    let ids: Vec<SongId> = rows.into_iter().map(|row| row.id).collect();
+    let ids: Vec<SongId> = rows.into_iter().map(|(id, _)| id).collect();
     Ok(Json(Page::new(songs::summaries(state, &ids).await?, page, total)))
 }
 
@@ -98,23 +103,23 @@ async fn count(
     q: Option<&str>,
     owner: Option<UserId>,
 ) -> AppResult<i64> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM songs s
-           WHERE ($1::text IS NULL OR EXISTS (
-                     SELECT 1 FROM jsonb_array_elements(s.staff) x, jsonb_array_elements_text(x->'names') n
-                     WHERE n = $1))
-             AND ($2::text IS NULL OR EXISTS (
-                     SELECT 1 FROM lyrics l WHERE l.song_id = s.id AND $2 = ANY(l.languages)))
-             AND ($3::uuid IS NULL OR EXISTS (
-                     SELECT 1 FROM song_playlists sp WHERE sp.song_id = s.id AND sp.playlist_id = $3))
-             AND ($4::text IS NULL OR s.title ILIKE $4)
-             AND ($5::uuid IS NULL OR s.created_by = $5)"#,
-        staff,
-        language,
-        playlist as Option<PlaylistId>,
-        q,
-        owner as Option<UserId>,
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM songs s
+         WHERE ($1::text IS NULL OR EXISTS (
+                   SELECT 1 FROM jsonb_array_elements(s.staff) x, jsonb_array_elements_text(x->'names') n
+                   WHERE n = $1))
+           AND ($2::text IS NULL OR EXISTS (
+                   SELECT 1 FROM lyrics l WHERE l.song_id = s.id AND $2 = ANY(l.languages)))
+           AND ($3::uuid IS NULL OR EXISTS (
+                   SELECT 1 FROM song_playlists sp WHERE sp.song_id = s.id AND sp.playlist_id = $3))
+           AND ($4::text IS NULL OR strpos(s.title_norm, $4) > 0)
+           AND ($5::uuid IS NULL OR s.created_by = $5)",
     )
+    .bind(staff)
+    .bind(language)
+    .bind(playlist)
+    .bind(q)
+    .bind(owner)
     .fetch_one(&state.pool)
     .await?)
 }

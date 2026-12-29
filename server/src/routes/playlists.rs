@@ -15,7 +15,7 @@ use crate::{
         PlaylistInput, PlaylistOption, PlaylistPatch, PlaylistSongs, SongId, UserId,
     },
     auth::{Auth, CanView, Upload, require_owner_or_admin},
-    db::like_pattern,
+    cjk,
     error::{AppError, AppResult},
     media::{image_url, is_image_key},
     state::AppState,
@@ -50,6 +50,7 @@ async fn owner(state: &AppState, id: PlaylistId) -> AppResult<Option<UserId>> {
     .ok_or(AppError::NotFound)
 }
 
+#[derive(sqlx::FromRow)]
 struct PlaylistRow {
     id: PlaylistId,
     name: String,
@@ -129,28 +130,29 @@ async fn list_filtered(
     filter: &PlaylistFilter,
     owner: Option<UserId>,
 ) -> AppResult<Json<Page<Playlist>>> {
-    let pattern = like_pattern(filter.q.as_deref().unwrap_or_default());
-    let total = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM playlists
-           WHERE (name ILIKE $1 OR description ILIKE $1) AND ($2::uuid IS NULL OR created_by = $2)"#,
-        pattern,
-        owner as Option<UserId>,
+    let keyword = cjk::normalize(filter.q.as_deref().unwrap_or_default().trim());
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM playlists
+         WHERE ($1 = '' OR strpos(name_norm, $1) > 0 OR strpos(description_norm, $1) > 0)
+           AND ($2::uuid IS NULL OR created_by = $2)",
     )
+    .bind(&keyword)
+    .bind(owner)
     .fetch_one(&state.pool)
     .await?;
-    let rows = sqlx::query_as!(
-        PlaylistRow,
-        r#"SELECT p.id AS "id: PlaylistId", p.name, p.description, p.cover_object_id, p.updated_at,
-                  (SELECT count(*) FROM song_playlists sp WHERE sp.playlist_id = p.id) AS "song_count!",
-                  p.created_by AS "owner_id?: UserId", u.display_name AS owner_display_name, u.avatar_object_id AS owner_avatar_object_id
-           FROM playlists p LEFT JOIN users u ON u.id = p.created_by
-           WHERE (p.name ILIKE $1 OR p.description ILIKE $1) AND ($4::uuid IS NULL OR p.created_by = $4)
-           ORDER BY p.updated_at DESC, p.id LIMIT $2 OFFSET $3"#,
-        pattern,
-        page.limit(),
-        page.offset(),
-        owner as Option<UserId>,
+    let rows: Vec<PlaylistRow> = sqlx::query_as(
+        "SELECT p.id, p.name, p.description, p.cover_object_id, p.updated_at,
+                (SELECT count(*) FROM song_playlists sp WHERE sp.playlist_id = p.id) AS song_count,
+                p.created_by AS owner_id, u.display_name AS owner_display_name, u.avatar_object_id AS owner_avatar_object_id
+         FROM playlists p LEFT JOIN users u ON u.id = p.created_by
+         WHERE ($1 = '' OR strpos(p.name_norm, $1) > 0 OR strpos(p.description_norm, $1) > 0)
+           AND ($4::uuid IS NULL OR p.created_by = $4)
+         ORDER BY p.updated_at DESC, p.id LIMIT $2 OFFSET $3",
     )
+    .bind(&keyword)
+    .bind(page.limit())
+    .bind(page.offset())
+    .bind(owner)
     .fetch_all(&state.pool)
     .await?;
     let items = rows.into_iter().map(|row| row.into_api(state)).collect();
@@ -233,15 +235,21 @@ async fn create(
     Json(body): Json<PlaylistInput>,
 ) -> AppResult<(StatusCode, Json<Playlist>)> {
     let name = checked_name(&body.name)?;
+    let description = body.description.trim();
+    let name_norm = cjk::normalize(&name);
+    let description_norm = cjk::normalize(description);
     check_cover(&state, &body.cover_object_id)?;
-    let id = sqlx::query_scalar!(
-        r#"INSERT INTO playlists (name, description, cover_object_id, created_by) VALUES ($1, $2, $3, $4)
-           RETURNING id AS "id: PlaylistId""#,
-        name,
-        body.description.trim(),
-        body.cover_object_id,
-        auth.user.id as UserId,
+    let id: PlaylistId = sqlx::query_scalar(
+        "INSERT INTO playlists (name, name_norm, description, description_norm, cover_object_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id",
     )
+    .bind(&name)
+    .bind(&name_norm)
+    .bind(description)
+    .bind(&description_norm)
+    .bind(&body.cover_object_id)
+    .bind(auth.user.id)
     .fetch_one(&state.pool)
     .await?;
     Ok((StatusCode::CREATED, Json(find(&state, id).await?)))
@@ -255,24 +263,31 @@ async fn update(
 ) -> AppResult<Json<Playlist>> {
     require_owner_or_admin(&auth.user, owner(&state, id).await?)?;
     let name = body.name.as_deref().map(checked_name).transpose()?;
+    let name_norm = name.as_deref().map(cjk::normalize);
+    let description = body.description.as_deref().map(str::trim);
+    let description_norm = description.map(cjk::normalize);
     if let Some(key) = &body.cover_object_id {
         check_cover(&state, key)?;
     }
     // 什么都不改时不写库，避免无意义地刷新 updated_at
-    if name.is_none() && body.description.is_none() && body.cover_object_id.is_none() {
+    if name.is_none() && description.is_none() && body.cover_object_id.is_none() {
         return Ok(Json(find(&state, id).await?));
     }
-    let updated = sqlx::query!(
-        r#"UPDATE playlists SET
-               name = COALESCE($2, name),
-               description = COALESCE($3, description),
-               cover_object_id = COALESCE($4, cover_object_id)
-           WHERE id = $1"#,
-        id as PlaylistId,
-        name,
-        body.description.as_deref().map(str::trim),
-        body.cover_object_id
+    let updated = sqlx::query(
+        "UPDATE playlists SET
+             name = COALESCE($2, name),
+             name_norm = COALESCE($3, name_norm),
+             description = COALESCE($4, description),
+             description_norm = COALESCE($5, description_norm),
+             cover_object_id = COALESCE($6, cover_object_id)
+         WHERE id = $1",
     )
+    .bind(id)
+    .bind(&name)
+    .bind(&name_norm)
+    .bind(description)
+    .bind(&description_norm)
+    .bind(&body.cover_object_id)
     .execute(&state.pool)
     .await?
     .rows_affected();

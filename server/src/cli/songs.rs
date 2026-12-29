@@ -9,12 +9,19 @@ pub enum SongCommand {
     Duplicates,
     /// 列出默认音频版本没有绑定歌词的歌曲
     MissingLyrics,
+    /// 重建全部歌曲、歌词与歌单的归一化检索底稿
+    Reindex,
 }
 
 pub async fn run(command: SongCommand, pool: &PgPool) -> anyhow::Result<()> {
     match command {
         SongCommand::Duplicates => duplicates(pool).await,
         SongCommand::MissingLyrics => missing_lyrics(pool).await,
+        SongCommand::Reindex => {
+            crate::cjk::reindex_all(pool).await?;
+            println!("已重建检索索引底稿。");
+            Ok(())
+        }
     }
 }
 

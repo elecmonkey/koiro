@@ -7,9 +7,9 @@ use sqlx::{Postgres, Transaction, types::Json};
 use super::language_codes;
 use crate::{
     api::{
-        AudioVersionInput, LyricsId, LyricsInput, NewSong, Permission, PlaylistId, SongId, SongInput,
-        StaffCredit, UserId,
+        AudioVersionInput, LyricsId, LyricsInput, NewSong, Permission, PlaylistId, SongId, SongInput, UserId,
     },
+    cjk,
     error::{AppError, AppResult},
     lyrics,
     media::{is_audio_key, is_image_key},
@@ -114,16 +114,20 @@ pub async fn create(state: &AppState, input: NewSong, caller: &Account) -> AppRe
         .filter(|id| seen.insert(*id))
         .collect();
     let mut tx = state.pool.begin().await?;
-    let id = sqlx::query_scalar!(
-        r#"INSERT INTO songs (title, description, staff, cover_object_id, created_by)
-           VALUES ($1, $2, $3, $4, $5)
-           RETURNING id AS "id: SongId""#,
-        song.title,
-        song.description,
-        Json(&song.staff) as Json<&Vec<StaffCredit>>,
-        song.cover_object_id,
-        caller.id as UserId,
+    let title_norm = cjk::normalize(&song.title);
+    let staff_norm = cjk::normalize_staff(&song.staff);
+    let id: SongId = sqlx::query_scalar(
+        "INSERT INTO songs (title, title_norm, description, staff, staff_norm, cover_object_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id",
     )
+    .bind(&song.title)
+    .bind(&title_norm)
+    .bind(&song.description)
+    .bind(Json(&song.staff))
+    .bind(&staff_norm)
+    .bind(&song.cover_object_id)
+    .bind(caller.id)
     .fetch_one(&mut *tx)
     .await?;
     save_children(&mut tx, id, &song).await?;
@@ -136,14 +140,18 @@ pub async fn create(state: &AppState, input: NewSong, caller: &Account) -> AppRe
 pub async fn replace(state: &AppState, id: SongId, input: SongInput) -> AppResult<()> {
     let song = validate(state, input)?;
     let mut tx = state.pool.begin().await?;
-    let updated = sqlx::query!(
-        "UPDATE songs SET title = $2, description = $3, staff = $4, cover_object_id = $5 WHERE id = $1",
-        id as SongId,
-        song.title,
-        song.description,
-        Json(&song.staff) as Json<&Vec<StaffCredit>>,
-        song.cover_object_id,
+    let title_norm = cjk::normalize(&song.title);
+    let staff_norm = cjk::normalize_staff(&song.staff);
+    let updated = sqlx::query(
+        "UPDATE songs SET title = $2, title_norm = $3, description = $4, staff = $5, staff_norm = $6, cover_object_id = $7 WHERE id = $1",
     )
+    .bind(id)
+    .bind(&song.title)
+    .bind(&title_norm)
+    .bind(&song.description)
+    .bind(Json(&song.staff))
+    .bind(&staff_norm)
+    .bind(&song.cover_object_id)
     .execute(&mut *tx)
     .await?
     .rows_affected();
@@ -194,21 +202,25 @@ async fn save_lyrics(
     .await?;
     let mut ids = HashMap::new();
     for (position, item) in lyrics.iter().enumerate() {
-        let id = sqlx::query_scalar!(
-            r#"INSERT INTO lyrics (song_id, name, position, is_default, languages, lines, plain_text)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
-               ON CONFLICT (song_id, name) DO UPDATE
-               SET position = EXCLUDED.position, is_default = EXCLUDED.is_default,
-                   languages = EXCLUDED.languages, lines = EXCLUDED.lines, plain_text = EXCLUDED.plain_text
-               RETURNING id AS "id: LyricsId""#,
-            song_id as SongId,
-            item.name,
-            position as i32,
-            item.is_default,
-            &language_codes(&item.languages),
-            Json(&item.lines) as _,
-            lyrics::plain_text(&item.lines),
+        let plain = lyrics::plain_text(&item.lines);
+        let plain_norm = cjk::normalize(&plain);
+        let id: LyricsId = sqlx::query_scalar(
+            "INSERT INTO lyrics (song_id, name, position, is_default, languages, lines, plain_text, plain_text_norm)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             ON CONFLICT (song_id, name) DO UPDATE
+             SET position = EXCLUDED.position, is_default = EXCLUDED.is_default,
+                 languages = EXCLUDED.languages, lines = EXCLUDED.lines,
+                 plain_text = EXCLUDED.plain_text, plain_text_norm = EXCLUDED.plain_text_norm
+             RETURNING id",
         )
+        .bind(song_id)
+        .bind(&item.name)
+        .bind(position as i32)
+        .bind(item.is_default)
+        .bind(language_codes(&item.languages))
+        .bind(Json(&item.lines))
+        .bind(&plain)
+        .bind(&plain_norm)
         .fetch_one(&mut **tx)
         .await?;
         ids.insert(item.name.clone(), id);

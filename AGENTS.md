@@ -57,6 +57,7 @@ koiro-server user add                 # 添加用户
 koiro-server user passwd <email>      # 重设密码
 koiro-server songs duplicates         # 查找同名歌曲
 koiro-server songs missing-lyrics     # 查找缺歌词的歌曲
+koiro-server songs reindex            # 重建全部检索归一化底稿
 koiro-server storage backfill         # 补齐对象缓存头
 koiro-server storage orphans          # 列出无引用的对象
 ```

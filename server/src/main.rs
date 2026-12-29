@@ -67,6 +67,7 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Serve => {
             db::MIGRATOR.run(&pool).await?;
+            koiro_server::cjk::backfill_missing(&pool).await?;
             serve(AppState::new(pool, config)?).await
         }
     }
