@@ -49,6 +49,26 @@ class ImageCache(
         return fileResponse(fetched, mime)
     }
 
+    /**
+     * Returns the cached file for an immutable cover image URL, fetching it if absent.
+     * Safe to call from a background thread (e.g. for loading MediaSession album artwork).
+     */
+    fun getOrFetchFile(urlString: String): File? {
+        if (urlString.isEmpty()) return null
+        val url = Uri.parse(urlString)
+        val ext = immutableImageExtension(url) ?: return null
+        val target = File(dir, "${sha256(urlString)}.$ext")
+        if (target.isFile && target.length() > 0L) {
+            target.setLastModified(System.currentTimeMillis())
+            return target
+        }
+        val fetched = fetchAndStore(urlString, target) ?: return null
+        if (!trimmer.isShutdown) {
+            trimmer.execute { trimIfNeeded() }
+        }
+        return fetched
+    }
+
     fun stats(): ImageCacheStats {
         val files = cachedFiles()
         return ImageCacheStats(

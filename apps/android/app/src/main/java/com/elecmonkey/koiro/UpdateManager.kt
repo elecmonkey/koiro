@@ -556,7 +556,7 @@ class UpdateManager(
 
     companion object {
         /** Increment when adding new native bridge APIs required by newer frontend bundles. */
-        const val SHELL_VERSION = 1
+        const val SHELL_VERSION = 2
 
         private const val OTA_BASE_URL = "https://koiro.elecmonkey.com/android-ota"
         private const val PREFS_NAME = "koiro_ota"

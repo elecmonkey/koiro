@@ -34,6 +34,19 @@ export interface NativeUpdateState {
   message: string;
 }
 
+export type NativeMediaState = 'playing' | 'paused' | 'buffering' | 'stopped';
+export type NativeMediaCommand = 'play' | 'pause' | 'stop' | 'seek';
+
+export interface NativeMediaSessionPayload {
+  title: string;
+  artist: string;
+  album: string;
+  coverUrl: string;
+  state: NativeMediaState;
+  positionMs: number;
+  durationMs: number;
+}
+
 interface AndroidShellBridge {
   recordTrackMeta?: (
     versionId: string,
@@ -51,6 +64,7 @@ interface AndroidShellBridge {
   getUpdateState?: (callId: string) => void;
   checkForUpdate?: (callId: string) => void;
   applyUpdate?: () => void;
+  syncMediaSession?: (payloadJson: string) => void;
 }
 
 declare global {
@@ -58,6 +72,7 @@ declare global {
     KoiroShell?: AndroidShellBridge;
     __koiroBridgeResolve?: (callId: string, payloadJson: string) => void;
     __koiroUpdateStateChanged?: (payloadJson: string) => void;
+    __koiroMediaCommand?: (action: string, positionMs: number) => void;
   }
 }
 
@@ -257,6 +272,43 @@ export function subscribeNativeUpdateState(
   }
   return () => {
     updateListeners.delete(listener);
+  };
+}
+
+const mediaCommandListeners = new Set<
+  (action: NativeMediaCommand, positionMs: number) => void
+>();
+
+export function hasNativeMediaSession(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.KoiroShell?.syncMediaSession === 'function'
+  );
+}
+
+export function syncNativeMediaSession(payload: NativeMediaSessionPayload) {
+  if (!hasNativeMediaSession()) return;
+  try {
+    window.KoiroShell?.syncMediaSession?.(JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeNativeMediaCommand(
+  listener: (action: NativeMediaCommand, positionMs: number) => void,
+): () => void {
+  if (!hasNativeMediaSession()) return () => {};
+  mediaCommandListeners.add(listener);
+  if (!window.__koiroMediaCommand) {
+    window.__koiroMediaCommand = (action: string, positionMs: number) => {
+      for (const cb of mediaCommandListeners) {
+        cb(action as NativeMediaCommand, positionMs);
+      }
+    };
+  }
+  return () => {
+    mediaCommandListeners.delete(listener);
   };
 }
 

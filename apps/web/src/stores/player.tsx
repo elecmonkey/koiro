@@ -21,7 +21,10 @@ import { audioUrl, fetchSong } from '@/api';
 import { queryKeys } from '@/query';
 import {
   deleteNativeAudioItem,
+  hasNativeMediaSession,
   recordNativeTrackMeta,
+  subscribeNativeMediaCommand,
+  syncNativeMediaSession,
 } from '@/utils/native-shell';
 
 /** 正在播放的一个音频版本 */
@@ -105,6 +108,7 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const trackRef = useRef<Track | null>(null);
   const retriedVersionRef = useRef<AudioVersionId | null>(null);
+  const hadNativeSessionRef = useRef(false);
 
   const client = useQueryClient();
 
@@ -231,6 +235,29 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     if (audio && isFinite(time)) {
       audio.currentTime = time;
       setState((prev) => ({ ...prev, currentTime: time }));
+      if (
+        typeof __ANDROID_SHELL__ !== 'undefined' &&
+        __ANDROID_SHELL__ &&
+        hasNativeMediaSession()
+      ) {
+        const currentTrack = trackRef.current;
+        if (currentTrack) {
+          const durMs =
+            isFinite(audio.duration) && audio.duration > 0
+              ? Math.round(audio.duration * 1000)
+              : 0;
+          syncNativeMediaSession({
+            title: currentTrack.title,
+            artist: currentTrack.artist,
+            album:
+              currentTrack.extraVersionLabel || currentTrack.versionName || '',
+            coverUrl: currentTrack.coverUrl,
+            state: audio.paused ? 'paused' : 'playing',
+            positionMs: Math.max(0, Math.round(time * 1000)),
+            durationMs: durMs,
+          });
+        }
+      }
     }
   }, []);
 
@@ -323,6 +350,12 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
       setState((prev) => ({ ...prev, isLoading: false, isPlaying: true }));
     };
 
+    const handlePause = () => {
+      setState((prev) =>
+        prev.isPlaying ? { ...prev, isPlaying: false } : prev,
+      );
+    };
+
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
     audio.addEventListener('ended', handleEnded);
@@ -330,6 +363,7 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     audio.addEventListener('canplay', handleCanPlay);
     audio.addEventListener('waiting', handleWaiting);
     audio.addEventListener('playing', handlePlaying);
+    audio.addEventListener('pause', handlePause);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
@@ -339,8 +373,84 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
       audio.removeEventListener('canplay', handleCanPlay);
       audio.removeEventListener('waiting', handleWaiting);
       audio.removeEventListener('playing', handlePlaying);
+      audio.removeEventListener('pause', handlePause);
     };
   }, []);
+
+  // Android 原生壳：同步媒体状态到原生 MediaPlaybackService，并接收通知栏/锁屏/线控指令
+  useEffect(() => {
+    if (
+      typeof __ANDROID_SHELL__ === 'undefined' ||
+      !__ANDROID_SHELL__ ||
+      !hasNativeMediaSession()
+    ) {
+      return;
+    }
+    return subscribeNativeMediaCommand((action, positionMs) => {
+      switch (action) {
+        case 'play':
+          resume();
+          break;
+        case 'pause':
+          pause();
+          break;
+        case 'stop':
+          stop();
+          break;
+        case 'seek':
+          seek(positionMs / 1000);
+          break;
+      }
+    });
+  }, [pause, resume, seek, stop]);
+
+  useEffect(() => {
+    if (
+      typeof __ANDROID_SHELL__ === 'undefined' ||
+      !__ANDROID_SHELL__ ||
+      !hasNativeMediaSession()
+    ) {
+      return;
+    }
+    if (!state.track) {
+      if (!hadNativeSessionRef.current) return;
+      hadNativeSessionRef.current = false;
+      syncNativeMediaSession({
+        title: '',
+        artist: '',
+        album: '',
+        coverUrl: '',
+        state: 'stopped',
+        positionMs: 0,
+        durationMs: 0,
+      });
+      return;
+    }
+    hadNativeSessionRef.current = true;
+
+    const audio = audioRef.current;
+    const positionMs = Math.max(
+      0,
+      Math.round((audio?.currentTime ?? 0) * 1000),
+    );
+    const durationMs =
+      isFinite(state.duration) && state.duration > 0
+        ? Math.round(state.duration * 1000)
+        : 0;
+    syncNativeMediaSession({
+      title: state.track.title,
+      artist: state.track.artist,
+      album: state.track.extraVersionLabel || state.track.versionName || '',
+      coverUrl: state.track.coverUrl,
+      state: state.isLoading
+        ? 'buffering'
+        : state.isPlaying
+          ? 'playing'
+          : 'paused',
+      positionMs,
+      durationMs,
+    });
+  }, [state.track, state.isPlaying, state.isLoading, state.duration]);
 
   // 非 Android 壳环境：接入浏览器标准 Media Session API，提供桌面/移动端浏览器媒体控制与封面展示
   useEffect(() => {

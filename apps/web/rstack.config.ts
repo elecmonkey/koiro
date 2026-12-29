@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
-/** 与 apps/android 中 UpdateManager.SHELL_VERSION 对齐；新增依赖原生接口时递增 */
+/** 与 apps/android 中 UpdateManager.SHELL_VERSION 对齐；仅在新增前端强依赖的原生接口时递增 */
 const ANDROID_MIN_SHELL_VERSION = 1;
 
 function currentGitShortSha(): string {

@@ -1,10 +1,13 @@
 package com.elecmonkey.koiro
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -38,6 +41,7 @@ class MainActivity : Activity() {
     private val bridgeWorker = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var notificationPermissionRequested = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +49,10 @@ class MainActivity : Activity() {
 
         imageCache = ImageCache(cacheDir)
         audioCache = AudioCache(cacheDir)
+        MediaPlaybackService.imageCache = imageCache
+        MediaPlaybackService.commandListener = { action, positionMs ->
+            dispatchMediaCommand(action, positionMs)
+        }
         updateManager =
             UpdateManager(
                 context = this,
@@ -57,6 +65,9 @@ class MainActivity : Activity() {
                 },
             )
 
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
         webView = WebView(this)
         webView.settings.apply {
             javaScriptEnabled = true
@@ -108,6 +119,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        MediaPlaybackService.commandListener = null
+        MediaPlaybackService.imageCache = null
+        MediaPlaybackService.stop(this)
         clearFileChooserCallback()
         mainHandler.removeCallbacksAndMessages(null)
         bridgeWorker.shutdown()
@@ -209,6 +223,38 @@ class MainActivity : Activity() {
                 webView.evaluateJavascript(
                     "window.__koiroUpdateStateChanged && window.__koiroUpdateStateChanged($escapedPayload);",
                     null,
+                )
+            }
+        }
+    }
+
+    private fun dispatchMediaCommand(
+        action: String,
+        positionMs: Long,
+    ) {
+        val escapedAction = JSONObject.quote(action)
+        runOnUiThread {
+            if (!isDestroyed && ::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.__koiroMediaCommand && window.__koiroMediaCommand($escapedAction, $positionMs);",
+                    null,
+                )
+            }
+        }
+    }
+
+    private fun ensureNotificationPermissionOnce() {
+        if (notificationPermissionRequested) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionRequested = true
+            return
+        }
+        notificationPermissionRequested = true
+        runOnUiThread {
+            if (!isDestroyed) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST,
                 )
             }
         }
@@ -333,6 +379,34 @@ class MainActivity : Activity() {
         fun applyUpdate() {
             updateManager.applyPendingUpdate()
         }
+
+        @JavascriptInterface
+        fun syncMediaSession(payloadJson: String) {
+            try {
+                val json = JSONObject(payloadJson)
+                val state = json.optString("state", MediaPlaybackService.STATE_STOPPED)
+                val title = json.optString("title", "")
+                if (state == MediaPlaybackService.STATE_STOPPED || title.isEmpty()) {
+                    MediaPlaybackService.stop(this@MainActivity)
+                    return
+                }
+                ensureNotificationPermissionOnce()
+                MediaPlaybackService.sync(
+                    this@MainActivity,
+                    MediaSessionSnapshot(
+                        title = title,
+                        artist = json.optString("artist", ""),
+                        album = json.optString("album", ""),
+                        coverUrl = json.optString("coverUrl", ""),
+                        state = state,
+                        positionMs = json.optLong("positionMs", 0L),
+                        durationMs = json.optLong("durationMs", 0L),
+                    ),
+                )
+            } catch (_: Exception) {
+                // Ignore malformed payloads from JS.
+            }
+        }
     }
 
     private inner class ChromeClient : WebChromeClient() {
@@ -387,6 +461,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val FILE_CHOOSER_REQUEST = 1001
+        const val NOTIFICATION_PERMISSION_REQUEST = 1002
         const val AUTO_CHECK_DELAY_MS = 1_500L
     }
 }
