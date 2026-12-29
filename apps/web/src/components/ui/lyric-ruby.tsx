@@ -14,17 +14,16 @@ const DEFAULT_RT_STYLE: CSSProperties = {
 const LATIN_RUBY_STYLE: CSSProperties = {
   rubyPosition: 'over',
   rubyAlign: 'center',
-  marginInline: '0.06em',
+  marginInline: '0.04em',
 };
 
 const LATIN_RT_STYLE: CSSProperties = {
-  fontSize: '0.5em',
+  fontSize: '0.56em',
   fontWeight: 400,
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, var(--font-body), sans-serif',
+  fontFamily: 'var(--font-body), var(--font-lyrics-zh), sans-serif',
   letterSpacing: '-0.02em',
-  paddingInline: '0.2em',
-  opacity: 0.78,
+  paddingInline: '0.15em',
+  opacity: 0.82,
 };
 
 /** 渲染单个歌词注音：拉丁注音（台罗/拼音/粤拼等）采用紧凑无衬线与呼吸间距，避免粘连 */
