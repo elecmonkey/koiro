@@ -5,7 +5,7 @@ import { normalizeUrl, readConfig, writeConfig } from './config';
 import { CliError, usage } from './errors';
 import { help } from './help';
 import { ApiClient } from './http';
-import { browserLogin } from './login';
+import { browserLogin, refreshSession, shouldRenewSession } from './login';
 
 export interface Runtime {
   cwd: string;
@@ -131,7 +131,37 @@ export async function run(argv: string[], runtime: Runtime): Promise<number> {
         3,
       );
     }
-    const api = new ApiClient(webUrl, runtime.env.KOIRO_TOKEN ?? saved?.token);
+    let activeToken = runtime.env.KOIRO_TOKEN ?? saved?.token;
+    if (
+      !runtime.env.KOIRO_TOKEN &&
+      saved &&
+      shouldRenewSession(saved.expiresAt)
+    ) {
+      try {
+        const renewed = await refreshSession(
+          new ApiClient(webUrl, saved.token),
+        );
+        activeToken = renewed.token;
+        try {
+          const latest = await readConfig(runtime.configDir);
+          if (latest.sessions[webUrl]?.token === saved.token) {
+            latest.sessions[webUrl] = renewed;
+            await writeConfig(runtime.configDir, latest);
+          }
+        } catch {
+          // 续签回写失败不影响本次请求继续使用新凭据
+        }
+      } catch (error) {
+        if (
+          error instanceof CliError &&
+          (error.exitCode === 3 || error.exitCode === 4)
+        ) {
+          throw error;
+        }
+        // 旧服务端未提供续签接口、网络抖动或临时错误时，静默回退到尚未过期的原凭据
+      }
+    }
+    const api = new ApiClient(webUrl, activeToken);
 
     if (command === 'auth' && action === 'status') {
       args.allow([], 2);

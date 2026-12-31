@@ -587,3 +587,93 @@ test('browser launchers never hand the URL to a shell', () => {
     }
   }
 });
+
+test('saved sessions auto-renew when aging, skip when fresh, and degrade cleanly on legacy servers', async () => {
+  const refreshedToken = 'refreshed-credential';
+  const refreshedExpiry = new Date(
+    Date.now() + 30 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const agingExpiry = new Date(
+    Date.now() + 28 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const freshExpiry = new Date(
+    Date.now() + 29.5 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const page = { items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 };
+
+  // 1. Aging saved session refreshes silently, persists the new token, and uses it for the command
+  const renewServer = await server((url) => {
+    if (url.pathname === '/api/auth/cli/refresh') {
+      return {
+        body: {
+          token: refreshedToken,
+          expiresAt: refreshedExpiry,
+          user: { id: 'u' },
+        },
+      };
+    }
+    return { body: page };
+  });
+  const renewing = await runtime(renewServer.origin, {});
+  await writeConfig(renewing.io.configDir, {
+    sessions: { [renewServer.origin]: { token, expiresAt: agingExpiry } },
+  });
+  expect(await renewing.call('song', 'list')).toBe(0);
+  expect(renewServer.received.map((r) => r.url.pathname)).toEqual([
+    '/api/auth/cli/refresh',
+    '/api/songs',
+  ]);
+  expect(renewServer.received[0]?.auth).toBe(`Bearer ${token}`);
+  expect(renewServer.received[1]?.auth).toBe(`Bearer ${refreshedToken}`);
+  const savedAfter = await readConfig(renewing.io.configDir);
+  expect(savedAfter.sessions[renewServer.origin]).toEqual({
+    token: refreshedToken,
+    expiresAt: refreshedExpiry,
+  });
+
+  // 2. Fresh saved session (>29 days remaining) does not call refresh
+  const fresh = await runtime(renewServer.origin, {});
+  await writeConfig(fresh.io.configDir, {
+    sessions: { [renewServer.origin]: { token, expiresAt: freshExpiry } },
+  });
+  const beforeFresh = renewServer.received.length;
+  expect(await fresh.call('song', 'list')).toBe(0);
+  expect(
+    renewServer.received.slice(beforeFresh).map((r) => r.url.pathname),
+  ).toEqual(['/api/songs']);
+
+  // 3. Legacy server without /auth/cli/refresh (404) falls back to the existing token
+  const legacyServer = await server((url) => {
+    if (url.pathname === '/api/auth/cli/refresh') {
+      return { status: 404, body: { code: 'not_found', message: 'not found' } };
+    }
+    return { body: page };
+  });
+  const legacy = await runtime(legacyServer.origin, {});
+  await writeConfig(legacy.io.configDir, {
+    sessions: { [legacyServer.origin]: { token, expiresAt: agingExpiry } },
+  });
+  expect(await legacy.call('song', 'list')).toBe(0);
+  expect(legacyServer.received.map((r) => r.url.pathname)).toEqual([
+    '/api/auth/cli/refresh',
+    '/api/songs',
+  ]);
+  expect(legacyServer.received[1]?.auth).toBe(`Bearer ${token}`);
+
+  // 4. Revoked session (401 on refresh) fails immediately with exit code 3
+  const revokedServer = await server((url) => {
+    if (url.pathname === '/api/auth/cli/refresh') {
+      return {
+        status: 401,
+        body: { code: 'unauthorized', message: '请先登录' },
+      };
+    }
+    return { body: page };
+  });
+  const revoked = await runtime(revokedServer.origin, {});
+  await writeConfig(revoked.io.configDir, {
+    sessions: { [revokedServer.origin]: { token, expiresAt: agingExpiry } },
+  });
+  expect(await revoked.call('song', 'list')).toBe(3);
+  expect(revokedServer.received).toHaveLength(1);
+});

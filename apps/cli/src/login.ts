@@ -7,6 +7,9 @@ import type { CliToken, User } from '@koiro/shared';
 import { normalizeUrl, type SavedLogin } from './config';
 import { ApiClient } from './http';
 
+/** 剩余有效期不足 29 天（即距 30 天签发超过 24 小时）时自动续签 */
+export const CLI_RENEW_THRESHOLD_MS = 29 * 24 * 60 * 60 * 1000;
+
 /** 换来的凭据必须尚未过期，才值得保存 */
 export function loginSession({ token, expiresAt, user }: CliToken): {
   session: SavedLogin;
@@ -24,6 +27,23 @@ export function loginSession({ token, expiresAt, user }: CliToken): {
     );
   }
   return { session: { token, expiresAt }, user };
+}
+
+export function shouldRenewSession(
+  expiresAt: string,
+  now = Date.now(),
+): boolean {
+  const expiry = Date.parse(expiresAt);
+  return (
+    Number.isFinite(expiry) &&
+    expiry > now &&
+    expiry - now <= CLI_RENEW_THRESHOLD_MS
+  );
+}
+
+export async function refreshSession(api: ApiClient): Promise<SavedLogin> {
+  return loginSession(await api.request<CliToken>('/auth/cli/refresh', 'POST'))
+    .session;
 }
 
 export async function listenForCode(

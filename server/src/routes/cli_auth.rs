@@ -3,11 +3,12 @@
 //! 1. CLI 在 127.0.0.1 上监听，打开站点的 /auth/cli 页面
 //! 2. 已登录用户在页面上确认，前端调 authorize 拿到带授权码的回调地址并跳转过去
 //! 3. CLI 用授权码 + code_verifier 调 exchange，换取与网页登录同一种 JWT
+//! 4. 活跃使用时由 CLI 凭未过期的 Bearer token 调 refresh 自动续签
 
 use axum::{
     Router,
     extract::{DefaultBodyLimit, State},
-    http::{HeaderValue, header},
+    http::{HeaderMap, HeaderValue, header},
     middleware,
     response::Response,
     routing::post,
@@ -31,6 +32,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/auth/cli/authorize", post(authorize))
         .route("/auth/cli/exchange", post(exchange))
+        .route("/auth/cli/refresh", post(refresh))
         .layer(DefaultBodyLimit::max(4096))
         .layer(middleware::map_response(no_store))
 }
@@ -152,6 +154,27 @@ async fn exchange(
         return Err(AppError::Forbidden);
     }
     let issued = session::issue_token(&state, grant.user_id, user.token_version, CLI_TOKEN_TTL_DAYS)?;
+    Ok(Json(CliToken {
+        token: issued.token,
+        expires_at: issued.expires_at,
+        user: user.to_api(&state),
+    }))
+}
+
+async fn refresh(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Json<CliToken>> {
+    let verified = session::session_from_headers(&headers, &state)
+        .filter(|s| !s.from_cookie)
+        .ok_or(AppError::Unauthorized("请先登录"))?;
+    let user = state
+        .users
+        .get(verified.user_id)
+        .await?
+        .filter(|account| account.token_version == verified.token_version)
+        .ok_or(AppError::Unauthorized("请先登录"))?;
+    if user.permissions.is_disabled() {
+        return Err(AppError::Forbidden);
+    }
+    let issued = session::issue_token(&state, user.id, user.token_version, CLI_TOKEN_TTL_DAYS)?;
     Ok(Json(CliToken {
         token: issued.token,
         expires_at: issued.expires_at,

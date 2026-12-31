@@ -200,3 +200,97 @@ async fn password_change_invalidates_old_tokens_and_refreshes_current_cookie(poo
         serde_json::from_slice(&new_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(body["email"], "bob@test.koiro");
 }
+
+#[sqlx::test]
+async fn cli_refresh_renews_bearer_token_and_rejects_cookie_or_revoked_sessions(pool: PgPool) {
+    let (router, state) = app(pool.clone());
+    let user_id = insert_user(&pool, "cli@test.koiro", VIEW).await;
+    let bearer = session::issue_token(&state, user_id, 0, 7)
+        .expect("issue short cli token")
+        .token;
+
+    // 1. Valid Bearer token succeeds, returns a fresh 30-day token, and sets Cache-Control: no-store
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/cli/refresh")
+                .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers()
+            .get(header::CACHE_CONTROL)
+            .and_then(|v| v.to_str().ok()),
+        Some("no-store")
+    );
+    let body: Value = serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let refreshed_token = body["token"].as_str().expect("token string");
+    assert!(!refreshed_token.is_empty());
+    let expires_at =
+        chrono::DateTime::parse_from_rfc3339(body["expiresAt"].as_str().expect("expiresAt string"))
+            .expect("valid RFC3339 expiresAt");
+    let remaining_days = (expires_at.with_timezone(&chrono::Utc) - chrono::Utc::now()).num_days();
+    assert!(
+        (29..=30).contains(&remaining_days),
+        "remaining_days={remaining_days}"
+    );
+    assert_eq!(body["user"]["email"], "cli@test.koiro");
+
+    // 2. Cookie-only request is rejected
+    let cookie_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/cli/refresh")
+                .header(header::COOKIE, format!("{}={bearer}", session::COOKIE_NAME))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cookie_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // 3. Stale token_version is rejected
+    let stale_bearer = session::issue_token(&state, user_id, 99, 7)
+        .expect("issue stale token")
+        .token;
+    let stale_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/cli/refresh")
+                .header(header::AUTHORIZATION, format!("Bearer {stale_bearer}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(stale_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // 4. Disabled account is rejected with 403
+    let disabled_id = insert_user(&pool, "disabled@test.koiro", 0).await;
+    let disabled_bearer = session::issue_token(&state, disabled_id, 0, 7)
+        .expect("issue disabled token")
+        .token;
+    let disabled_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/cli/refresh")
+                .header(header::AUTHORIZATION, format!("Bearer {disabled_bearer}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(disabled_resp.status(), StatusCode::FORBIDDEN);
+}
