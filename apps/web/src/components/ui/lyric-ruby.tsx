@@ -22,7 +22,7 @@ const LATIN_RT_STYLE: CSSProperties = {
   fontWeight: 400,
   fontFamily: 'var(--font-body), var(--font-lyrics-zh), sans-serif',
   letterSpacing: '-0.02em',
-  paddingInline: '0.15em',
+  paddingInline: '0.1em',
   opacity: 0.82,
 };
 
